@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
 
+# Jamais deux déploiements FTP en même temps sur le même serveur
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   web-deploy:
     name: Deploy 
@@ -50,8 +55,13 @@ jobs:
           username: ${{ secrets.SSH_USERNAME }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.SSH_PORT }}
+          script_stop: true
           script: |
-            cd ~/ofca
+            cd ~/htdocs/ofca
+            # vendor est envoyé sans les paquets de dev (--no-dev --no-scripts) : on supprime
+            # la liste des paquets mise en cache pour que Laravel la recalcule. Sinon il
+            # cherche les paquets de dev (ex. Debugbar) et plante au démarrage.
+            rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
             php artisan migrate --force
             php artisan config:cache
             php artisan route:cache

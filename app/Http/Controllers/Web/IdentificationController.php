@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 
 use App\Models\Identification;
+use App\Models\IdentificationValidation;
 use App\Models\Producteur;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class IdentificationController extends Controller
 {
@@ -15,11 +17,16 @@ class IdentificationController extends Controller
         $identifications = Identification::with(['producteur', 'controleur'])
             ->when($request->campagne, fn($q, $v) => $q->where('campagne', $v))
             ->when($request->statut, fn($q, $v) => $q->where('statut', $v))
-            ->latest()
+            ->latest('updated_at')
             ->paginate(20)
             ->withQueryString();
 
-        return view('identifications.index', compact('identifications'));
+        $counts = Identification::when($request->campagne, fn($q, $v) => $q->where('campagne', $v))
+            ->selectRaw('statut, COUNT(*) as total')
+            ->groupBy('statut')
+            ->pluck('total', 'statut');
+
+        return view('identifications.index', compact('identifications', 'counts'));
     }
 
     public function create()
@@ -44,29 +51,56 @@ class IdentificationController extends Controller
         return redirect()->route('identifications.index')->with('success', 'Identification créée.');
     }
 
+    /**
+     * Décision de l'admin sur une identification EN_ATTENTE : approuver, ou rejeter avec motif.
+     * Un rejet renvoie l'identification au contrôleur, qui la voit dans l'application mobile.
+     */
     public function approve(Identification $identification, Request $request)
     {
         $data = $request->validate([
             'statut' => 'required|in:APPROUVE,REJETE',
             'approbation' => 'nullable|in:BIO,OK,DECLASSIFIED',
-            'commentaire' => 'nullable|string',
+            'motif_rejet' => 'nullable|required_if:statut,REJETE|string|min:5|max:2000',
+        ], [
+            'motif_rejet.required_if' => 'Indiquez le motif du rejet : le contrôleur en a besoin pour corriger.',
+            'motif_rejet.min' => 'Le motif du rejet doit être plus précis (5 caractères minimum).',
         ]);
 
-        $identification->update($data);
-        
-        $statusLabel = $data['statut'] === 'APPROUVE' ? 'approuvée' : 'rejetée';
-        $message = "L'identification a été {$statusLabel} avec succès.";
-        
-        if ($data['statut'] === 'REJETE') {
-            $message .= " Elle est renvoyée au contrôleur pour correction.";
+        if ($identification->statut !== Identification::EN_ATTENTE) {
+            return redirect()->route('identifications.show', $identification)
+                ->with('error', "Cette identification a déjà été traitée : aucune décision n'a été enregistrée.");
         }
 
-        return redirect()->route('identifications.index')->with('success', $message);
+        $rejet = $data['statut'] === Identification::REJETE;
+
+        DB::transaction(function () use ($identification, $data, $rejet) {
+            $identification->statut = $data['statut'];
+            if (! $rejet) {
+                $identification->approbation = $data['approbation'] ?? null;
+            }
+            $identification->motif_rejet = $rejet ? trim($data['motif_rejet']) : null;
+            $identification->valide_par = auth()->id();
+            $identification->valide_le = now();
+            $identification->save();
+
+            $identification->journaliser(
+                $rejet ? IdentificationValidation::REJETEE : IdentificationValidation::APPROUVEE,
+                auth()->id(),
+                $rejet ? $identification->motif_rejet : null,
+            );
+        });
+
+        $message = $rejet
+            ? "Identification rejetée. Le contrôleur la verra dans son application avec le motif, pour la corriger."
+            : "Identification approuvée.";
+
+        return redirect()->route('identifications.index', ['statut' => Identification::EN_ATTENTE])
+            ->with('success', $message);
     }
 
     public function show(Identification $identification)
     {
-        $identification->load(['producteur', 'controleur']);
+        $identification->load(['producteur', 'controleur', 'validateur', 'validations.user']);
         return view('identifications.show', compact('identification'));
     }
 
@@ -84,7 +118,7 @@ class IdentificationController extends Controller
         $data = $request->validate([
             'superficie' => 'nullable|numeric|min:0',
             'campagne' => 'required|string|max:20',
-            'statut' => 'required|in:EN_ATTENTE,APPROUVE,REJETE',
+            // Le statut ne se change pas ici : uniquement via Approuver / Rejeter (motif obligatoire)
             'culture_id' => 'nullable|exists:cultures,id',
             'village_id' => 'nullable|exists:villages,id',
             'organisation_id' => 'nullable|exists:organisation_paysannes,id',

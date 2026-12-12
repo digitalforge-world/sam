@@ -44,43 +44,97 @@
     </div>
 </div>
 
+{{-- ── Circuit de validation ───────────────────────────────── --}}
+@php
+    $dernierRejet = $identification->validations->where('action', 'REJETEE')->last();
+@endphp
+
+@if($identification->statut === 'REJETE')
+<div class="card" style="margin-bottom: 1.5rem; padding: 18px 20px; background:#FEF2F2; border:1px solid #FECACA;">
+    <div style="display:flex; gap:12px; align-items:flex-start;">
+        <i data-lucide="undo-2" style="width:20px;height:20px;color:#DC2626;flex-shrink:0;margin-top:2px"></i>
+        <div>
+            <div style="font-weight:700; color:#991B1B;">Rejetée — renvoyée au contrôleur pour correction</div>
+            <div style="margin-top:6px; white-space:pre-line; color:#7F1D1D;">{{ $identification->motif_rejet }}</div>
+            <div style="margin-top:8px; font-size:12px; color:#991B1B;">
+                Par {{ $identification->validateur?->name ?? '—' }} le {{ $identification->valide_le?->format('d/m/Y à H:i') ?? '—' }}.
+                En attente de la correction du contrôleur.
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 @can('identifications.approve')
 @if($identification->statut === 'EN_ATTENTE')
-<div class="card" style="grid-column: 1 / -1; background-color: #f0f7ff; border: 1px solid #cce3ff; margin-bottom: 2rem; padding: 20px;">
-    <h3 class="card-title" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 10px;">
-        <i data-lucide="shield-check" style="width:20px;height:20px; color: var(--primary);"></i>
-        Actions de Validation
+<div id="validation" class="card" style="margin-bottom: 1.5rem; padding: 20px; background-color: #f0f7ff; border: 1px solid #cce3ff;">
+    <h3 class="card-title" style="margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;">
+        <i data-lucide="shield-check" style="width:20px;height:20px; color: var(--color-primary);"></i>
+        Décision de validation
     </h3>
-    <form action="{{ route('identifications.approve', $identification) }}" method="POST">
+
+    @if(($identification->soumissions ?? 1) > 1 && $dernierRejet)
+    <div style="margin-bottom: 1rem; padding: 12px 14px; border-radius: 8px; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E;">
+        <strong>Correction reçue ({{ $identification->soumissions }}e envoi).</strong>
+        Vérifiez que le motif du rejet précédent a été corrigé :
+        <div style="margin-top:6px; white-space:pre-line; font-style:italic;">« {{ $dernierRejet->motif }} »</div>
+    </div>
+    @endif
+
+    <form id="form-validation" action="{{ route('identifications.approve', $identification) }}" method="POST">
         @csrf
         @method('PATCH')
-        
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 1.25rem;">
             <div>
                 <label for="approbation" class="form-label" style="font-weight: 600; margin-bottom: 0.5rem; display: block;">Type d'approbation (si approuvée)</label>
-                <select name="approbation" id="approbation" class="form-control" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #d1d5db;">
-                    <option value="OK">OK - Conforme</option>
-                    <option value="BIO">BIO - Agriculture Biologique</option>
-                    <option value="DECLASSIFIED">Déclassé</option>
+                <select name="approbation" id="approbation" class="form-select" style="width: 100%;">
+                    <option value="OK" @selected(old('approbation') === 'OK')>OK - Conforme</option>
+                    <option value="BIO" @selected(old('approbation') === 'BIO')>BIO - Agriculture Biologique</option>
+                    <option value="DECLASSIFIED" @selected(old('approbation') === 'DECLASSIFIED')>Déclassé</option>
                 </select>
             </div>
 
             <div>
-                <label for="commentaire" class="form-label" style="font-weight: 600; margin-bottom: 0.5rem; display: block;">Commentaire / Motif de rejet</label>
-                <input type="text" name="commentaire" id="commentaire" class="form-control" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #d1d5db;" placeholder="Expliquez votre décision si nécessaire...">
+                <label for="motif_rejet" class="form-label" style="font-weight: 600; margin-bottom: 0.5rem; display: block;">
+                    Motif du rejet <span style="color:var(--color-danger)">(obligatoire pour rejeter)</span>
+                </label>
+                <textarea name="motif_rejet" id="motif_rejet" rows="3" class="form-input" style="width: 100%; resize: vertical;"
+                    placeholder="Ex. : Le tracé GPS ne couvre pas toute la parcelle ; la photo est floue ; la date de semis manque…">{{ old('motif_rejet') }}</textarea>
+                @error('motif_rejet')<div class="form-error" style="margin-top:4px">{{ $message }}</div>@enderror
+                <div class="form-help" style="margin-top:4px">Le contrôleur verra ce texte dans son application mobile.</div>
             </div>
         </div>
 
-        <div style="display: flex; gap: 12px; justify-content: flex-end;">
-            <button type="submit" name="statut" value="APPROUVE" class="btn-primary-custom" style="background-color: var(--success); border: none; padding: 10px 20px; color: white; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px;">
-                <i data-lucide="check" style="width:18px;height:18px"></i> Approuver l'identification
+        <div style="display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap;">
+            <button type="submit" name="statut" value="REJETE"
+                style="background-color: var(--color-danger); border: none; padding: 10px 20px; color: white; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight:600;"
+                onclick="return confirmerRejet()">
+                <i data-lucide="undo-2" style="width:18px;height:18px"></i> Rejeter et renvoyer au contrôleur
             </button>
-            <button type="submit" name="statut" value="REJETE" class="btn-primary-custom" style="background-color: var(--error); border: none; padding: 10px 20px; color: white; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px;" onclick="return confirm('Voulez-vous vraiment rejeter cette identification ? Elle sera renvoyée au contrôleur.')">
-                <i data-lucide="x" style="width:18px;height:18px"></i> Rejeter / Renvoyer
+            <button type="submit" name="statut" value="APPROUVE"
+                style="background-color: var(--color-success); border: none; padding: 10px 20px; color: white; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight:600;"
+                onclick="return confirm('Approuver cette identification ?')">
+                <i data-lucide="check" style="width:18px;height:18px"></i> Approuver
             </button>
         </div>
     </form>
 </div>
+<script>
+    function confirmerRejet() {
+        var motif = document.getElementById('motif_rejet');
+        if (motif.value.trim().length < 5) {
+            alert('Indiquez le motif du rejet (5 caractères minimum) : le contrôleur en a besoin pour corriger.');
+            motif.focus();
+            return false;
+        }
+        return confirm('Rejeter cette identification ? Elle sera renvoyée au contrôleur avec ce motif.');
+    }
+    // Arrivée depuis le bouton « Rejeter » de la liste : placer le curseur dans le motif
+    if (location.hash === '#validation') {
+        document.addEventListener('DOMContentLoaded', function () { document.getElementById('motif_rejet')?.focus(); });
+    }
+</script>
 @endif
 @endcan
 
@@ -96,8 +150,14 @@
                     @if($identification->statut === 'APPROUVE')<span class="badge-status badge-bio">Approuvée</span>
                     @elseif($identification->statut === 'REJETE')<span class="badge-status badge-error">Rejetée</span>
                     @else<span class="badge-status badge-ok">En attente</span>@endif
+                    @if($identification->approbation && $identification->statut === 'APPROUVE')
+                        <span class="badge-status badge-muted">{{ $identification->approbation }}</span>
+                    @endif
                 </td>
             </tr>
+            @if($identification->valide_le)
+            <tr><th>Décision</th><td>Par {{ $identification->validateur?->name ?? '—' }} le {{ $identification->valide_le->format('d/m/Y H:i') }}</td></tr>
+            @endif
             <tr><th>Village</th><td>{{ $identification->village ?? '—' }}</td></tr>
             <tr><th>Organisation</th><td>{{ $identification->organisation_paysanne ?? '—' }}</td></tr>
             <tr><th>Superficie</th><td>{{ $identification->superficie ? number_format($identification->superficie, 2) . ' ha' : '—' }}</td></tr>
@@ -106,6 +166,37 @@
             <tr><th>Date d'identification</th><td>{{ $identification->created_at->format('d/m/Y H:i') }}</td></tr>
         </table>
     </div>
+
+    <!-- Suivi de validation -->
+    @if($identification->validations->isNotEmpty())
+    <div class="card">
+        <h3 class="card-title">Suivi de validation</h3>
+        <ol style="list-style:none; padding:0; margin:15px 0 0;">
+            @foreach($identification->validations as $v)
+                @php
+                    $couleur = match($v->action) {
+                        'APPROUVEE' => 'var(--color-success)',
+                        'REJETEE' => 'var(--color-danger)',
+                        'RESOUMISE' => 'var(--color-info)',
+                        default => 'var(--color-text-muted)',
+                    };
+                @endphp
+                <li style="display:flex; gap:12px; padding:10px 0; border-bottom:1px solid var(--color-border);">
+                    <span style="width:10px; height:10px; border-radius:50%; background:{{ $couleur }}; margin-top:6px; flex-shrink:0;"></span>
+                    <div>
+                        <div style="font-weight:600;">{{ $v->libelle }}</div>
+                        <div style="font-size:12px; color:var(--color-text-secondary);">
+                            {{ $v->created_at->format('d/m/Y H:i') }} · {{ $v->user?->name ?? '—' }}
+                        </div>
+                        @if($v->motif)
+                            <div style="margin-top:4px; white-space:pre-line; font-size:13px;">« {{ $v->motif }} »</div>
+                        @endif
+                    </div>
+                </li>
+            @endforeach
+        </ol>
+    </div>
+    @endif
 
     <!-- Médias -->
     <div class="card">

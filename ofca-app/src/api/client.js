@@ -111,7 +111,11 @@ export const syncAll = async (onProgress) => {
         const item = queue[i];
         onProgress && onProgress({ current: i + 1, total: queue.length, label: item.label });
         try {
-            await _originalPost(item.url, item.data);
+            // Rejouer avec le bon verbe : une correction (PUT) ne doit pas créer un doublon (POST)
+            const method = (item.method || 'POST').toUpperCase();
+            if (method === 'PUT') await _originalPut(item.url, item.data);
+            else if (method === 'DELETE') await _originalDelete(item.url);
+            else await _originalPost(item.url, item.data);
             await removeFromQueue(item.id);
             synced++;
         } catch (error) {
@@ -140,6 +144,11 @@ const _originalPut = apiClient.put.bind(apiClient);
 const _originalDelete = apiClient.delete.bind(apiClient);
 
 apiClient.get = async (url, config = {}) => {
+    // noCache : réponses volumineuses (photos base64) à ne pas stocker dans AsyncStorage
+    if (config.noCache) {
+        const { noCache, ...rest } = config;
+        return _originalGet(url, rest);
+    }
     const key = url + JSON.stringify(config.params || {});
     const state = await NetInfo.fetch();
     if (state.isConnected) {
@@ -169,8 +178,9 @@ apiClient.post = async (url, data = {}, config = {}) => {
 
 apiClient.put = async (url, data = {}, config = {}) => {
     const state = await NetInfo.fetch();
-    if (state.isConnected) return _originalPut(url, data, config);
-    await addToQueue('PUT', url, data, url);
+    const { queueLabel, ...rest } = config;
+    if (state.isConnected) return _originalPut(url, data, rest);
+    await addToQueue('PUT', url, data, queueLabel || url);
     return { data: { offline: true, queued: true } };
 };
 

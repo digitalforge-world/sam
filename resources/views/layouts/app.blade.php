@@ -139,6 +139,10 @@
                         class="menu-link {{ request()->routeIs('identifications.*') ? 'active' : '' }}">
                         <span class="menu-icon"><i data-lucide="file-check" style="width:18px;height:18px"></i></span>
                         Identifications
+                        @php $identificationsAValider = \App\Models\Identification::where('statut', 'EN_ATTENTE')->count(); @endphp
+                        @if($identificationsAValider > 0)
+                            <span title="{{ $identificationsAValider }} à valider" style="margin-left:auto;min-width:20px;padding:1px 7px;border-radius:999px;background:#F59E0B;color:#1A1D23;font-size:11px;font-weight:700;text-align:center;">{{ $identificationsAValider }}</span>
+                        @endif
                     </a>
                 </li>
                 <li class="menu-item">

@@ -32,11 +32,16 @@
             
             <div class="form-group" style="margin-top: 15px;">
                 <label class="form-label">Statut</label>
-                <select name="statut" class="form-control" required>
-                    <option value="EN_ATTENTE" {{ $identification->statut === 'EN_ATTENTE' ? 'selected' : '' }}>En attente</option>
-                    <option value="APPROUVE" {{ $identification->statut === 'APPROUVE' ? 'selected' : '' }}>Approuvée</option>
-                    <option value="REJETE" {{ $identification->statut === 'REJETE' ? 'selected' : '' }}>Rejetée</option>
-                </select>
+                <div>
+                    @if($identification->statut === 'APPROUVE')<span class="badge-status badge-bio">Approuvée</span>
+                    @elseif($identification->statut === 'REJETE')<span class="badge-status badge-error">Rejetée</span>
+                    @else<span class="badge-status badge-ok">En attente</span>@endif
+                </div>
+                <p class="form-help" style="margin-top:6px">
+                    Le statut se change depuis la
+                    <a href="{{ route('identifications.show', $identification) }}#validation">page de détail</a>
+                    (Approuver / Rejeter avec motif).
+                </p>
             </div>
 
             <div class="form-group">

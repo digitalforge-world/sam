@@ -31,6 +31,8 @@ export const COLORS = {
     creditSurface: '#fff7ed',
     profile: '#6b7280',      // Gris
     profileSurface: '#f9fafb',
+    validation: '#6366f1',   // Indigo
+    validationSurface: '#eef2ff',
 
     // Neutres
     white: '#ffffff',
@@ -155,6 +157,15 @@ export const MENU_ITEMS = [
         color: COLORS.identification,
         surface: COLORS.identificationSurface,
         description: 'Parcelles GPS',
+    },
+    {
+        title: 'Validations',
+        route: 'MesIdentifications',
+        icon: 'clipboard-text-clock',
+        iconFamily: 'MaterialCommunityIcons',
+        color: COLORS.validation,
+        surface: COLORS.validationSurface,
+        description: 'Suivi et corrections',
     },
     {
         title: 'Contrôles',

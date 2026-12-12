@@ -12,6 +12,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import apiClient from '../../api/client';
 import { COLORS, SHADOWS, SPACING, RADIUS, MENU_ITEMS } from '../../theme';
 
 const { width } = Dimensions.get('window');
@@ -20,6 +21,7 @@ export default function DashboardScreen({ navigation, route }) {
     const insets = useSafeAreaInsets();
     const { setUserToken } = route.params;
     const [userInfo, setUserInfo] = useState(null);
+    const [aCorriger, setACorriger] = useState(0);
     const fadeAnims = useRef(MENU_ITEMS.map(() => new Animated.Value(0))).current;
     const slideAnims = useRef(MENU_ITEMS.map(() => new Animated.Value(20))).current;
 
@@ -27,8 +29,17 @@ export default function DashboardScreen({ navigation, route }) {
         React.useCallback(() => {
             loadUser();
             animateCards();
+            loadValidations();
         }, [])
     );
+
+    // Identifications rejetées par l'admin, à corriger par le contrôleur
+    const loadValidations = async () => {
+        try {
+            const res = await apiClient.get('/identifications', { params: { per_page: 1 } });
+            setACorriger(res.data?.counts?.REJETE ?? 0);
+        } catch (_) { /* hors ligne sans cache : on garde la dernière valeur */ }
+    };
 
     const loadUser = async () => {
         try {
@@ -96,6 +107,25 @@ export default function DashboardScreen({ navigation, route }) {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                {aCorriger > 0 && (
+                    <TouchableOpacity
+                        style={styles.alertCard}
+                        activeOpacity={0.8}
+                        onPress={() => navigation.navigate('MesIdentifications', { statut: 'REJETE' })}
+                    >
+                        <View style={styles.alertIcon}>
+                            <MaterialCommunityIcons name="alert-circle" size={24} color="#fff" />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.alertTitle}>
+                                {aCorriger} identification{aCorriger > 1 ? 's' : ''} rejetée{aCorriger > 1 ? 's' : ''}
+                            </Text>
+                            <Text style={styles.alertText}>Touchez pour voir le motif et corriger</Text>
+                        </View>
+                        <MaterialCommunityIcons name="chevron-right" size={22} color="#DC2626" />
+                    </TouchableOpacity>
+                )}
+
                 <Text style={styles.sectionTitle}>Modules</Text>
 
                 {/* Grille 2 colonnes */}
@@ -122,6 +152,11 @@ export default function DashboardScreen({ navigation, route }) {
                                         size={26}
                                         color="#fff"
                                     />
+                                    {item.route === 'MesIdentifications' && aCorriger > 0 && (
+                                        <View style={styles.cardBadge}>
+                                            <Text style={styles.cardBadgeText}>{aCorriger > 99 ? '99+' : aCorriger}</Text>
+                                        </View>
+                                    )}
                                 </View>
                                 <Text style={[styles.cardTitle, { color: item.color }]}>{item.title}</Text>
                                 <Text style={styles.cardDesc}>{item.description}</Text>
@@ -259,5 +294,53 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: SPACING.md,
         right: SPACING.md,
+    },
+    cardBadge: {
+        position: 'absolute',
+        top: -4,
+        right: -6,
+        minWidth: 20,
+        height: 20,
+        borderRadius: 10,
+        paddingHorizontal: 5,
+        backgroundColor: '#DC2626',
+        borderWidth: 2,
+        borderColor: '#fff',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    cardBadgeText: {
+        color: '#fff',
+        fontSize: 10,
+        fontWeight: '900',
+    },
+    alertCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SPACING.md,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        borderRadius: RADIUS.xl,
+        padding: SPACING.lg,
+        marginBottom: SPACING.lg,
+    },
+    alertIcon: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: '#DC2626',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    alertTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#991B1B',
+    },
+    alertText: {
+        fontSize: 12,
+        color: '#B91C1C',
+        marginTop: 2,
     },
 });

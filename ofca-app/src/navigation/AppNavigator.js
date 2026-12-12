@@ -16,6 +16,7 @@ import ExportationsScreen from '../screens/Exportations/ExportationsScreen';
 import CreditsScreen from '../screens/Credits/CreditsScreen';
 import ControlesScreen from '../screens/Controles/ControlesScreen';
 import IdentificationsScreen from '../screens/Identifications/IdentificationsScreen';
+import MesIdentificationsScreen from '../screens/Identifications/MesIdentificationsScreen';
 import SyncScreen from '../screens/Sync/SyncScreen'; // ← NOUVEAU
 
 import { setUnauthenticatedHandler, getQueue } from '../api/client';
@@ -120,6 +121,7 @@ export default function AppNavigator() {
                         <Stack.Screen name="Credits" component={CreditsScreen} options={{ title: 'Demandes de Crédit' }} />
                         <Stack.Screen name="Controles" component={ControlesScreen} options={{ title: 'Contrôle interne' }} />
                         <Stack.Screen name="Identifications" component={IdentificationsScreen} options={{ title: 'Identifications GPS' }} />
+                        <Stack.Screen name="MesIdentifications" component={MesIdentificationsScreen} options={{ title: 'Mes identifications' }} />
                         <Stack.Screen name="Profile" component={ProfileScreen} initialParams={{ setUserToken }} options={{ title: 'Mon Profil' }} />
 
                         {/* ── NOUVEAU : écran de synchronisation ── */}

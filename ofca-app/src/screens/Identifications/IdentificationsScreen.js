@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
@@ -7,140 +7,15 @@ import {
 import { Picker } from '@react-native-picker/picker';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import * as FileSystem from 'expo-file-system/legacy';
-import { WebView } from 'react-native-webview';
 import SignatureScreen from 'react-native-signature-canvas';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient, { addToQueue } from '../../api/client';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../theme';
 import LoadingScreen from '../../components/LoadingScreen';
-
-// ─────────────────────────────────────────────────────────────
-// LEAFLET MAP HTML — CartoDB tiles (pas de blocage Access)
-// ─────────────────────────────────────────────────────────────
-function buildLeafletHTML(center, points, reviewMode = false) {
-    const ptsJSON = JSON.stringify(points);
-    const centerLat = center?.latitude ?? 6.1807829;
-    const centerLng = center?.longitude ?? 1.2399676;
-
-    return `<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <meta name="referrer" content="origin">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    html,body{width:100%;height:100%;overflow:hidden}
-    #map{width:100%;height:100%}
-    .delete-btn{background:#E53935;color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:bold;line-height:1;}
-  </style>
-</head>
-<body>
-<div id="map"></div>
-<script>
-  var reviewMode=${reviewMode ? 'true' : 'false'};
-  var linked=false;
-  var map=L.map('map',{zoomControl:true,attributionControl:false}).setView([${centerLat},${centerLng}],17);
-
-  // CartoDB — pas de blocage Access Blocked
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
-    maxZoom:19,
-    subdomains:'abcd'
-  }).addTo(map);
-
-  var pts=[],markers=[],polygon=null;
-
-  function redraw(p){
-    pts=p;
-    markers.forEach(function(m){map.removeLayer(m);}); markers=[];
-    if(polygon){map.removeLayer(polygon);polygon=null;}
-    pts.forEach(function(pt,i){
-      var color=i===0?'#4CAF50':'#2196F3';
-      if(reviewMode){
-        var icon=L.divIcon({
-          className:'',
-          html:'<div style="width:24px;height:24px;border-radius:50%;background:'+color+';border:3px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;box-shadow:0 2px 4px rgba(0,0,0,0.3);">'+(i+1)+'</div>',
-          iconSize:[28,28],iconAnchor:[14,14]
-        });
-        var m=L.marker([pt.latitude,pt.longitude],{icon:icon,draggable:true});
-        var idx=i;
-        m.bindPopup(
-          '<div style="text-align:center;min-width:120px;">'
-          +'<b>Point '+(i+1)+'</b><br>'
-          +'<small>'+pt.latitude.toFixed(6)+', '+pt.longitude.toFixed(6)+'</small><br><br>'
-          +'<button class="delete-btn" onclick="deletePoint('+idx+')">Supprimer</button>'
-          +'</div>'
-        );
-        m.on('dragend',function(e){
-          var ll=e.target.getLatLng();
-          pts[idx]={latitude:ll.lat,longitude:ll.lng};
-          window.ReactNativeWebView.postMessage(JSON.stringify({type:'pointMoved',index:idx,lat:ll.lat,lng:ll.lng}));
-          redraw(pts);
-        });
-        m.addTo(map); markers.push(m);
-      } else {
-        var m=L.circleMarker([pt.latitude,pt.longitude],{
-          radius:9,color:'#fff',weight:2,fillColor:color,fillOpacity:1
-        }).bindTooltip(String(i+1),{permanent:true,direction:'top',offset:[0,-10]});
-        m.addTo(map); markers.push(m);
-      }
-    });
-    if((linked||reviewMode)&&pts.length>=2){
-      var ll=pts.map(function(pt){return[pt.latitude,pt.longitude];});
-      polygon=L.polygon(ll,{
-        color:reviewMode?'#FF6F00':'#27AE60',
-        weight:2,
-        fillColor:reviewMode?'#FF6F00':'#27AE60',
-        fillOpacity:0.18
-      }).addTo(map);
-      if(reviewMode&&pts.length>=3){map.fitBounds(polygon.getBounds(),{padding:[40,40]});}
-    }
-  }
-
-  function linkPoints(){
-    if(pts.length<3){return;}
-    linked=true;
-    if(polygon){map.removeLayer(polygon);polygon=null;}
-    var ll=pts.map(function(pt){return[pt.latitude,pt.longitude];});
-    polygon=L.polygon(ll,{color:'#27AE60',weight:2.5,fillColor:'#27AE60',fillOpacity:0.22}).addTo(map);
-    map.fitBounds(polygon.getBounds(),{padding:[40,40]});
-    window.ReactNativeWebView.postMessage(JSON.stringify({type:'linked'}));
-  }
-
-  function deletePoint(idx){
-    map.closePopup();
-    pts.splice(idx,1);
-    window.ReactNativeWebView.postMessage(JSON.stringify({type:'deletePoint',index:idx}));
-    redraw(pts);
-  }
-
-  redraw(${ptsJSON});
-
-  map.on('click',function(e){
-    if(!reviewMode){
-      window.ReactNativeWebView.postMessage(JSON.stringify({type:'tap',lat:e.latlng.lat,lng:e.latlng.lng}));
-    }
-  });
-
-  window.addEventListener('message',function(ev){
-    try{
-      var msg=JSON.parse(ev.data);
-      if(msg.type==='update'){pts=msg.points;redraw(pts);}
-      if(msg.type==='center'){map.setView([msg.lat,msg.lng],17);}
-      if(msg.type==='fitBounds'&&pts.length>=2){
-        var bounds=L.latLngBounds(pts.map(function(p){return[p.latitude,p.longitude];}));
-        map.fitBounds(bounds,{padding:[40,40]});
-      }
-    }catch(e){}
-  });
-</script>
-</body>
-</html>`;
-}
+import ParcelMapModal, { ensureGpsReady } from '../../components/ParcelMapModal';
+import { polygonAreaHectares } from '../../utils/geo';
 
 // ─────────────────────────────────────────────────────────────
 // OFFLINE TILES
@@ -172,12 +47,6 @@ const downloadTilesForArea = async (coords, onProgress) => {
 const tilesExist = async () => (await FileSystem.getInfoAsync(TILES_DIR)).exists;
 
 // ─────────────────────────────────────────────────────────────
-// STORAGE
-// ─────────────────────────────────────────────────────────────
-// Plus de saveParcelle ici, on utilise addToQueue de l'API Client
-
-
-// ─────────────────────────────────────────────────────────────
 // DateInput
 // ─────────────────────────────────────────────────────────────
 const DateInput = ({ label, value, onPress }) => (
@@ -195,9 +64,24 @@ const DateInput = ({ label, value, onPress }) => (
 );
 
 // ─────────────────────────────────────────────────────────────
-// MAIN SCREEN
+// Pré-remplissage (mode correction d'une identification rejetée)
 // ─────────────────────────────────────────────────────────────
-export default function IdentificationsScreen({ navigation }) {
+const toStr = (v) => (v === null || v === undefined ? '' : String(v));
+const toDay = (v) => (v ? String(v).slice(0, 10) : ''); // "2026-03-01" ou "2026-03-01T00:00:00Z"
+const toImage = (v, mime) => {
+    if (!v) return null;
+    return v.startsWith('data:') || v.startsWith('http') ? v : `data:${mime};base64,${v}`;
+};
+
+// ─────────────────────────────────────────────────────────────
+// MAIN SCREEN
+// route.params.identificationId → corriger une identification rejetée puis la renvoyer
+// ─────────────────────────────────────────────────────────────
+export default function IdentificationsScreen({ navigation, route }) {
+    const editId = route?.params?.identificationId ?? null;
+    const [loadingEdit, setLoadingEdit] = useState(!!editId);
+    const [editInfo, setEditInfo] = useState(null); // { numero, motif, rejeteLe, producteur }
+    const originalMedia = useRef({ photo: null, signature: null });
 
     const [villages, setVillages] = useState([]);
     const [organisations, setOrganisations] = useState([]);
@@ -259,19 +143,12 @@ export default function IdentificationsScreen({ navigation }) {
     const refSignature = useRef();
 
     const [mapVisible, setMapVisible] = useState(false);
-    const [mapCenter, setMapCenter] = useState({ latitude: 6.1807829, longitude: 1.2399676 });
-    const [polygonCoords, setPolygonCoords] = useState([]);
     const [coordonnees, setCoordonnees] = useState(null);
-    const [reviewMode, setReviewMode] = useState(false);
-    const [polygonLinked, setPolygonLinked] = useState(false);
-    const [mapHTML, setMapHTML] = useState('');
-    const webViewRef = useRef(null);
 
     const [offlineReady, setOfflineReady] = useState(false);
     const [downloadingTiles, setDownloadingTiles] = useState(false);
     const [downloadProgress, setDownloadProgress] = useState(0);
 
-    // Etats pour l'Historique
     const [historique, setHistorique] = useState([]);
     const [showHistModal, setShowHistModal] = useState(false);
     const [histAnnee, setHistAnnee] = useState('');
@@ -285,6 +162,89 @@ export default function IdentificationsScreen({ navigation }) {
         tilesExist().then(setOfflineReady);
         recoverOldData();
     }, []));
+
+    // ── Mode correction : charger l'identification rejetée et pré-remplir le formulaire ──
+    useEffect(() => {
+        if (!editId) return;
+        navigation.setOptions({ title: "Corriger l'identification" });
+        let annule = false;
+        (async () => {
+            try {
+                // noCache : la fiche contient photo et signature en base64
+                const { data: d } = await apiClient.get(`/identifications/${editId}`, { noCache: true });
+                if (annule) return;
+                if (d.statut !== 'REJETE') {
+                    Alert.alert('Non modifiable',
+                        d.statut === 'APPROUVE'
+                            ? 'Cette identification a déjà été approuvée.'
+                            : 'Cette identification a déjà été renvoyée : elle est en attente de validation.',
+                        [{ text: 'OK', onPress: () => navigation.goBack() }]);
+                    return;
+                }
+                setSelectedVillage(toStr(d.village_id));
+                setSelectedOrganisation(toStr(d.organisation_id));
+                setSelectedProducteur(toStr(d.producteur_id));
+                setSelectedCulture(toStr(d.culture_id));
+                setStatutProducteur(toStr(d.statut_producteur));
+                setNomParcelle(toStr(d.nom_parcelle));
+                setSuperficie(d.superficie != null ? Number(d.superficie).toFixed(4) : '');
+
+                setParticipationFormations(!!d.participation_formations);
+                setProductionParallele(!!d.production_parallele);
+                setDiversiteBiologique(!!d.diversite_biologique);
+                setGestionDechets(!!d.gestion_dechets);
+                setEmballageNonConforme(!!d.emballage_non_conforme);
+                setRotationCultures(!!d.rotation_cultures);
+                setIsolementParcelles(!!d.isolement_parcelles);
+                setPreparationSol(!!d.preparation_sol);
+                setFertilisation(!!d.fertilisation);
+                setSemences(!!d.semences);
+                setGestionAdventices(!!d.gestion_adventices);
+                setGestionRavageurs(!!d.gestion_ravageurs);
+                setRecolte(!!d.recolte);
+                setStockage(!!d.stockage);
+
+                setCommentaire(toStr(d.commentaire));
+                setDatePrepSol(toDay(d.date_preparation_sol));
+                setDateSemis(toDay(d.date_semis));
+                setDateSarclage1(toDay(d.date_sarclage_1));
+                setDateSarclage2(toDay(d.date_sarclage_2));
+                setDateFertilisation(toDay(d.date_fertilisation));
+                setDateRecolte(toDay(d.date_recolte));
+
+                setArbres(Array.isArray(d.arbres) ? d.arbres : []);
+                setNiveauPente(toStr(d.niveau_pente));
+                setTypeCulture(toStr(d.type_culture));
+                setCoursEau(!!d.a_cours_eau);
+                setMaisons(!!d.maisons_environnantes);
+                setCulturesProximite(toStr(d.cultures_proximite));
+                setRencontreAvec(toStr(d.rencontre_avec));
+                setHistorique(Array.isArray(d.historique) ? d.historique : []);
+                setCoordonnees(Array.isArray(d.coordonnees_polygon) && d.coordonnees_polygon.length ? d.coordonnees_polygon : null);
+
+                const photo = toImage(d.photo_parcelle, 'image/jpeg');
+                const signature = toImage(d.signature_producteur, 'image/png');
+                originalMedia.current = { photo, signature };
+                setPhotoURI(photo);
+                setSignatureURI(signature);
+
+                setEditInfo({
+                    numero: d.numero,
+                    motif: d.motif_rejet,
+                    rejeteLe: d.valide_le,
+                    producteur: d.producteur,
+                });
+            } catch (e) {
+                if (annule) return;
+                Alert.alert('Connexion nécessaire',
+                    e.response?.data?.message || "Impossible de charger l'identification à corriger. Vérifiez votre connexion internet.",
+                    [{ text: 'OK', onPress: () => navigation.goBack() }]);
+            } finally {
+                if (!annule) setLoadingEdit(false);
+            }
+        })();
+        return () => { annule = true; };
+    }, [editId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const recoverOldData = async () => {
         try {
@@ -340,106 +300,19 @@ export default function IdentificationsScreen({ navigation }) {
     const handleSignature = (sig) => { setSignatureURI(sig); setSignatureVisible(false); };
     const clearSignature = () => { refSignature.current?.clearSignature(); setSignatureURI(null); };
 
-    // ── Carte ─────────────────────────────────────────────────
+    // ── Carte (levé GPS : voir components/ParcelMapModal) ─────
     const openMap = async () => {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') { Alert.alert('Permission', 'Localisation requise.'); return; }
-        let center = { latitude: 6.1807829, longitude: 1.2399676 };
-        try {
-            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-            center = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
-            setMapCenter(center);
-        } catch (e) { }
-        // Charger les coordonnees existantes si deja tracees
-        const activeCoords = coordonnees && coordonnees.length > 0 ? coordonnees : [];
-        if (activeCoords.length > 0) {
-            center = { latitude: activeCoords[0].latitude, longitude: activeCoords[0].longitude };
-            setMapCenter(center);
-        }
-        setPolygonCoords(activeCoords);
-        // Generer le HTML statique une seule fois a l'ouverture
-        setMapHTML(buildLeafletHTML(center, activeCoords, false));
-        setReviewMode(false);
-        setPolygonLinked(false);
-        setMapVisible(true);
+        if (await ensureGpsReady()) setMapVisible(true);
     };
 
-    const addPointToPolygon = (coord) => {
-        setPolygonCoords(prev => {
-            const newCoords = [...prev, coord];
-            // Appel direct a redraw() — plus fiable que window.dispatchEvent
-            webViewRef.current?.injectJavaScript(`redraw(${JSON.stringify(newCoords)}); true;`);
-            return newCoords;
-        });
-    };
-
-    const captureUserLocationPoint = async () => {
-        try {
-            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
-            addPointToPolygon({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-            webViewRef.current?.injectJavaScript(`map.setView([${loc.coords.latitude},${loc.coords.longitude}],17); true;`);
-        } catch { Alert.alert('Erreur GPS', 'Signal trop faible.'); }
-    };
-
-    const linkPolygon = () => {
-        if (polygonCoords.length < 3) {
-            Alert.alert('Points insuffisants', 'Ajoutez au moins 3 points GPS avant de relier la parcelle.');
-            return;
-        }
-        setPolygonLinked(true);
-        setSuperficie(calculateAreaInHectares(polygonCoords));
-        webViewRef.current?.injectJavaScript(`linkPoints(); true;`);
-    };
-
-    const goToReviewMode = () => {
-        if (polygonCoords.length < 3) { Alert.alert('Insuffisant', 'Ajoutez au moins 3 points.'); return; }
-        setReviewMode(true);
-        webViewRef.current?.injectJavaScript(`reviewMode=true; linked=true; redraw(pts); if(pts.length>=2){var b=L.latLngBounds(pts.map(function(p){return[p.latitude,p.longitude];}));map.fitBounds(b,{padding:[40,40]});} true;`);
-    };
-
-    const backToDrawMode = () => {
-        setReviewMode(false);
-        webViewRef.current?.injectJavaScript(`reviewMode=false; linked=false; redraw(pts); true;`);
-    };
-
-    const handleDeletePoint = (index) => {
-        setPolygonCoords(prev => {
-            const newCoords = prev.filter((_, i) => i !== index);
-            if (newCoords.length >= 3) setSuperficie(calculateAreaInHectares(newCoords));
-            else setSuperficie('');
-            return newCoords;
-        });
-    };
-
-    const handlePointMoved = (index, lat, lng) => {
-        setPolygonCoords(prev => {
-            const newCoords = [...prev];
-            newCoords[index] = { latitude: lat, longitude: lng };
-            if (newCoords.length >= 3) setSuperficie(calculateAreaInHectares(newCoords));
-            return newCoords;
-        });
-    };
-
-    const validateFromReview = () => {
-        if (polygonCoords.length < 3) { Alert.alert('Insuffisant', 'Il faut au moins 3 points.'); return; }
-        setCoordonnees(polygonCoords);
+    const handleMapValidate = (points) => {
+        setCoordonnees(points);
+        setSuperficie(polygonAreaHectares(points).toFixed(4));
         setMapVisible(false);
-        setReviewMode(false);
         Alert.alert('📴 Cartes hors ligne', 'Télécharger les cartes de cette zone ?', [
             { text: 'Non merci' },
-            { text: 'Télécharger', onPress: () => handleDownloadTiles(polygonCoords) },
+            { text: 'Télécharger', onPress: () => handleDownloadTiles(points) },
         ]);
-    };
-
-    const calculateAreaInHectares = (coords) => {
-        if (!coords || coords.length < 3) return '0.0000';
-        let area = 0; const R = 6378137;
-        for (let i = 0; i < coords.length; i++) {
-            const j = (i + 1) % coords.length;
-            area += ((coords[j].longitude - coords[i].longitude) * Math.PI / 180) *
-                (2 + Math.sin(coords[i].latitude * Math.PI / 180) + Math.sin(coords[j].latitude * Math.PI / 180));
-        }
-        return (Math.abs(area * R * R / 2) / 10000).toFixed(4);
     };
 
     const handleDownloadTiles = async (coords) => {
@@ -464,11 +337,9 @@ export default function IdentificationsScreen({ navigation }) {
             Alert.alert('Erreur', 'Veuillez saisir l\'année et la culture.');
             return;
         }
-
         const chems = [];
         if (histChemicals.herbicides) chems.push('Herbicides');
         if (histChemicals.engrais) chems.push('Engrais chimique');
-
         const newEntry = {
             id: Date.now().toString(),
             annee: histAnnee,
@@ -476,10 +347,7 @@ export default function IdentificationsScreen({ navigation }) {
             cropLabel: histCropsLabel,
             chemicals: chems
         };
-
         setHistorique(prev => [...prev, newEntry]);
-
-        // Reset
         setHistAnnee('');
         setHistCrop('');
         setHistCropsLabel('');
@@ -581,6 +449,11 @@ export default function IdentificationsScreen({ navigation }) {
             historique: historique,
         };
 
+        if (editId) {
+            await submitCorrection(payload, nomFinal);
+            return;
+        }
+
         try {
             const res = await apiClient.post('/identifications', payload);
             if (res.data?.offline || res.data?.queued) {
@@ -594,16 +467,56 @@ export default function IdentificationsScreen({ navigation }) {
         } catch (apiError) {
             const errorMsg = apiError.response?.data?.message || 'Erreur réseau/serveur';
             const label = `Identification: ${nomFinal}`;
-
             await addToQueue('POST', '/identifications', payload, label);
-
             Alert.alert('⚠️ Erreur d\'envoi direct',
                 `Enregistré localement suite à une erreur: ${errorMsg}. \n\nVeuillez synchroniser depuis l'écran Accueil > Sync.`,
                 [{ text: 'Compris', onPress: () => navigation.goBack() }]);
         } finally { setSubmitting(false); }
     };
 
-    if (loadingData) return <LoadingScreen message="Initialisation du formulaire GPS..." />;
+    // ── Renvoi d'une identification corrigée (PUT) ────────────
+    const submitCorrection = async (payload, nomFinal) => {
+        // Photo / signature inchangées : inutile de renvoyer des Mo de base64, le serveur les conserve
+        const body = { ...payload };
+        if (photoURI === originalMedia.current.photo) delete body.photo_parcelle;
+        if (signatureURI === originalMedia.current.signature) delete body.signature_producteur;
+
+        const url = `/identifications/${editId}`;
+        const label = `Correction : ${nomFinal}`;
+        try {
+            const res = await apiClient.put(url, body, { queueLabel: label });
+            if (res.data?.offline || res.data?.queued) {
+                Alert.alert('📴 Mis en attente',
+                    `La correction de "${nomFinal}" sera renvoyée à la prochaine synchronisation.`,
+                    [{ text: 'OK', onPress: () => navigation.goBack() }]);
+            } else {
+                Alert.alert('Renvoyée ✅', "L'identification corrigée a été renvoyée pour validation.",
+                    [{ text: 'OK', onPress: () => navigation.goBack() }]);
+            }
+        } catch (apiError) {
+            if (apiError.response) {
+                // Le serveur a répondu (déjà renvoyée, données invalides…) : réessayer plus tard ne servirait à rien
+                const data = apiError.response.data || {};
+                const details = data.errors ? '\n\n' + Object.values(data.errors).flat().join('\n') : '';
+                Alert.alert('Correction refusée', (data.message || 'Erreur du serveur.') + details);
+            } else {
+                await addToQueue('PUT', url, body, label);
+                Alert.alert('📴 Mis en attente',
+                    `Connexion impossible : la correction de "${nomFinal}" sera renvoyée à la prochaine synchronisation (Accueil > Sync).`,
+                    [{ text: 'OK', onPress: () => navigation.goBack() }]);
+            }
+        } finally { setSubmitting(false); }
+    };
+
+    if (loadingData || loadingEdit) {
+        return <LoadingScreen message={loadingEdit ? "Chargement de l'identification à corriger..." : 'Initialisation du formulaire GPS...'} />;
+    }
+
+    // En correction, le producteur d'origine doit rester sélectionnable même s'il n'est plus dans la liste
+    const editProd = editInfo?.producteur;
+    const producteursOptions = editProd && !producteurs.some(p => String(p.id) === String(editProd.id))
+        ? [...producteurs, editProd]
+        : producteurs;
 
     const renderToggle = (label, value, onValueChange) => (
         <View style={styles.toggleRow}>
@@ -637,12 +550,26 @@ export default function IdentificationsScreen({ navigation }) {
         <View style={styles.container}>
             <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
 
-                {/* ── Infos générales ─────────────────────── */}
+                {editId && editInfo && (
+                    <View style={styles.rejetBanner}>
+                        <View style={styles.rejetHeader}>
+                            <MaterialCommunityIcons name="alert-circle" size={20} color="#DC2626" />
+                            <Text style={styles.rejetTitle}>
+                                Rejetée par l'administrateur{editInfo.rejeteLe ? ` le ${new Date(editInfo.rejeteLe).toLocaleDateString('fr-FR')}` : ''}
+                            </Text>
+                        </View>
+                        <Text style={styles.rejetMotif}>{editInfo.motif || 'Aucun motif précisé.'}</Text>
+                        <Text style={styles.rejetHint}>
+                            Corrigez les points signalés puis touchez « Renvoyer pour validation » en bas du formulaire.
+                        </Text>
+                    </View>
+                )}
+
                 <View style={styles.card}>
                     {renderPicker('Village', selectedVillage, setSelectedVillage, villages, 'nom', 'id')}
                     {renderPicker('Organisation paysanne', selectedOrganisation, setSelectedOrganisation, organisations, 'nom', 'id')}
                     {renderPicker('Producteur *', selectedProducteur, setSelectedProducteur,
-                        producteurs.map(p => ({ label: `${p.nom} ${p.prenom}`, value: p.id })), 'label', 'value')}
+                        producteursOptions.map(p => ({ label: `${p.nom} ${p.prenom}`, value: p.id })), 'label', 'value')}
 
                     <View style={styles.floatingInputContainer}>
                         <View style={styles.floatingLabelContainer}>
@@ -685,7 +612,6 @@ export default function IdentificationsScreen({ navigation }) {
                     )}
                 </View>
 
-                {/* ── Historique ──────────────────────────── */}
                 <View style={styles.sectionBlock}>
                     <View style={styles.sectionRow}>
                         <Text style={styles.sectionBigTitle}>Historique</Text>
@@ -693,7 +619,6 @@ export default function IdentificationsScreen({ navigation }) {
                             <MaterialCommunityIcons name="plus-box-outline" size={32} color={COLORS.identification} />
                         </TouchableOpacity>
                     </View>
-
                     {historique.length === 0 ? (
                         <Text style={styles.emptyText}>Aucun historique ajouté</Text>
                     ) : (
@@ -711,7 +636,6 @@ export default function IdentificationsScreen({ navigation }) {
                     )}
                 </View>
 
-                {/* ── Agriculture Bio ─────────────────────── */}
                 <View style={styles.sectionBlock}>
                     <Text style={styles.sectionBigTitle}>COMPRÉHENSION DE L'AGRICULTURE BIOLOGIQUE ET LA GESTION DE L'ENVIRONNEMENT</Text>
                 </View>
@@ -732,7 +656,6 @@ export default function IdentificationsScreen({ navigation }) {
                     {renderToggle('Stockage', stockage, setStockage)}
                 </View>
 
-                {/* ── Commentaire ─────────────────────────── */}
                 <View style={styles.commentCard}>
                     <View style={styles.floatingInputContainer}>
                         <View style={styles.floatingLabelContainer}>
@@ -752,7 +675,6 @@ export default function IdentificationsScreen({ navigation }) {
                     </View>
                 </View>
 
-                {/* ── Calendrier Cultural ─────────────────── */}
                 <View style={styles.sectionBlock}>
                     <Text style={styles.sectionBigTitle}>CALENDRIER DES OPÉRATIONS CULTURALES, CULTURES À CERTIFIER</Text>
                 </View>
@@ -762,7 +684,6 @@ export default function IdentificationsScreen({ navigation }) {
                     <DateInput label="1er Sarclage" value={dateSarclage1} onPress={() => openPicker('dateSarclage1')} />
                     <DateInput label="2eme Sarclage" value={dateSarclage2} onPress={() => openPicker('dateSarclage2')} />
                     <DateInput label="Apport fumier/Engrais organique" value={dateFertilisation} onPress={() => openPicker('dateFertilisation')} />
-
                     <DateInput label="Traitement d'induction florale (TIF)" value={dateTif} onPress={() => openPicker('dateTif')} />
                     <View style={styles.floatingInputContainer}>
                         <View style={styles.floatingLabelContainer}>
@@ -778,11 +699,9 @@ export default function IdentificationsScreen({ navigation }) {
                             />
                         </View>
                     </View>
-
                     <DateInput label="Récolte" value={dateRecolte} onPress={() => openPicker('dateRecolte')} />
                 </View>
 
-                {/* ── Arbres ──────────────────────────────── */}
                 <View style={styles.sectionBlock}>
                     <View style={styles.sectionRow}>
                         <Text style={styles.sectionBigTitle}>Arbres</Text>
@@ -800,7 +719,6 @@ export default function IdentificationsScreen({ navigation }) {
                         ))}
                 </View>
 
-                {/* ── Isolement Parcelle ──────────────────── */}
                 <View style={styles.card}>
                     {renderPicker('Niveau de pente', niveauPente, setNiveauPente, [
                         { label: 'Sans pente', value: 'WITHOUT' },
@@ -830,14 +748,12 @@ export default function IdentificationsScreen({ navigation }) {
                     ], 'label', 'value')}
                 </View>
 
-                {/* ── Photo ───────────────────────────────── */}
                 <TouchableOpacity style={styles.photoBox} onPress={takePhoto}>
                     {photoURI
                         ? <Image source={{ uri: photoURI }} style={styles.fullImage} />
                         : <MaterialCommunityIcons name="image-outline" size={48} color={COLORS.textDisabled} />}
                 </TouchableOpacity>
 
-                {/* ── Signature ───────────────────────────── */}
                 <View style={styles.signatureSection}>
                     <View style={styles.signatureHeader}>
                         <Text style={styles.signatureLabel}>Signature du producteur</Text>
@@ -858,157 +774,32 @@ export default function IdentificationsScreen({ navigation }) {
                     </TouchableOpacity>
                 </View>
 
-                {/* ── Bouton Sauvegarder ──────────────────── */}
                 <TouchableOpacity
-                    style={[styles.submitBtn, submitting && styles.btnDisabled]}
+                    style={[styles.submitBtn, editId && styles.submitBtnCorrection, submitting && styles.btnDisabled]}
                     onPress={handleSubmit}
                     disabled={submitting}
                 >
                     {submitting
                         ? <ActivityIndicator color="#fff" />
-                        : <Text style={styles.submitBtnText}>Sauvegarder</Text>}
+                        : <Text style={styles.submitBtnText}>{editId ? 'Renvoyer pour validation' : 'Sauvegarder'}</Text>}
                 </TouchableOpacity>
 
                 <View style={{ height: 60 }} />
             </ScrollView>
 
-            {/* Offline pill */}
             <View style={[styles.offlinePill, { backgroundColor: offlineReady ? '#2E7D32' : '#F57F17' }]}>
                 <MaterialCommunityIcons name={offlineReady ? 'wifi-off' : 'wifi'} size={14} color="#fff" />
             </View>
 
-            {/* ══════════════════════════════════════════════
-                Modal CARTE
-            ══════════════════════════════════════════════ */}
-            <Modal visible={mapVisible} animationType="fade" statusBarTranslucent>
-                <View style={styles.modalFull}>
+            {/* Modal CARTE — levé GPS de la parcelle */}
+            <ParcelMapModal
+                visible={mapVisible}
+                initialPoints={coordonnees}
+                onCancel={() => setMapVisible(false)}
+                onValidate={handleMapValidate}
+            />
 
-                    <View style={styles.mapHeader}>
-                        <TouchableOpacity style={styles.mapHeaderBack} onPress={() => {
-                            if (reviewMode) backToDrawMode();
-                            else { setPolygonCoords([]); setMapVisible(false); }
-                        }}>
-                            <MaterialCommunityIcons name="arrow-left" size={24} color="#111" />
-                        </TouchableOpacity>
-                        <Text style={styles.mapHeaderTitle}>
-                            {reviewMode ? '🔍 Vérification du tracé' : '📍 Tracer la parcelle'}
-                        </Text>
-                        {reviewMode && (
-                            <View style={styles.mapHeaderBadge}>
-                                <Text style={styles.mapHeaderBadgeText}>{polygonCoords.length} pts</Text>
-                            </View>
-                        )}
-                    </View>
-
-                    <WebView
-                        ref={webViewRef}
-                        source={{ html: mapHTML }}
-                        style={styles.map}
-                        onMessage={(event) => {
-                            try {
-                                const data = JSON.parse(event.nativeEvent.data);
-                                if (data.type === 'tap') addPointToPolygon({ latitude: data.lat, longitude: data.lng });
-                                if (data.type === 'deletePoint') handleDeletePoint(data.index);
-                                if (data.type === 'pointMoved') handlePointMoved(data.index, data.lat, data.lng);
-                                if (data.type === 'linked') { setPolygonLinked(true); }
-                            } catch (e) { }
-                        }}
-                        javaScriptEnabled domStorageEnabled originWhitelist={['*']} scrollEnabled={false}
-                    />
-
-                    <View style={styles.mapOverlayTop}>
-                        <Text style={styles.mapAreaText}>
-                            {polygonCoords.length >= 3 ? calculateAreaInHectares(polygonCoords) : '0.00'} ha
-                        </Text>
-                        <Text style={styles.mapPointsText}>{polygonCoords.length} point(s)</Text>
-                    </View>
-
-                    {!reviewMode && (
-                        <>
-                            <TouchableOpacity style={styles.btnCenterMap} onPress={captureUserLocationPoint}>
-                                <View style={styles.centerOuter}><View style={styles.centerInner} /></View>
-                            </TouchableOpacity>
-                            <View style={styles.mapControls}>
-                                <TouchableOpacity style={styles.mapActionBtn} onPress={captureUserLocationPoint}>
-                                    <MaterialCommunityIcons name="plus-circle" size={32} color="#fff" />
-                                    <Text style={styles.mapActionText}>Point GPS</Text>
-                                </TouchableOpacity>
-                                {polygonCoords.length >= 3 && !polygonLinked && (
-                                    <TouchableOpacity
-                                        style={[styles.mapActionBtn, { backgroundColor: '#27AE60' }]}
-                                        onPress={linkPolygon}
-                                    >
-                                        <MaterialCommunityIcons name="vector-polygon" size={32} color="#fff" />
-                                        <Text style={styles.mapActionText}>Relier</Text>
-                                    </TouchableOpacity>
-                                )}
-                                {polygonLinked && (
-                                    <TouchableOpacity
-                                        style={[styles.mapActionBtn, { backgroundColor: '#FF6F00' }]}
-                                        onPress={goToReviewMode}
-                                    >
-                                        <MaterialCommunityIcons name="eye-outline" size={32} color="#fff" />
-                                        <Text style={styles.mapActionText}>Reviser</Text>
-                                    </TouchableOpacity>
-                                )}
-                                <TouchableOpacity
-                                    style={[styles.mapActionBtn, { backgroundColor: COLORS.error }]}
-                                    onPress={() => { setPolygonCoords([]); setPolygonLinked(false); setMapVisible(false); }}>
-                                    <MaterialCommunityIcons name="close-circle" size={32} color="#fff" />
-                                    <Text style={styles.mapActionText}>Annuler</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </>
-                    )}
-
-                    {reviewMode && (
-                        <View style={styles.reviewPanel}>
-                            <View style={styles.reviewInfo}>
-                                <MaterialCommunityIcons name="information-outline" size={16} color="#666" />
-                                <Text style={styles.reviewInfoText}>Appuyez sur un point pour le supprimer ou le déplacer</Text>
-                            </View>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pointsList}>
-                                {polygonCoords.map((pt, i) => (
-                                    <TouchableOpacity
-                                        key={i}
-                                        style={[styles.pointChip, i === 0 && styles.pointChipFirst]}
-                                        onPress={() => Alert.alert(
-                                            `Point ${i + 1}`,
-                                            `Lat: ${pt.latitude.toFixed(6)}\nLng: ${pt.longitude.toFixed(6)}`,
-                                            [
-                                                { text: 'Fermer' },
-                                                {
-                                                    text: '🗑 Supprimer', style: 'destructive',
-                                                    onPress: () => {
-                                                        handleDeletePoint(i);
-                                                        webViewRef.current?.injectJavaScript(`pts.splice(${i},1);redraw(pts);true;`);
-                                                    }
-                                                },
-                                            ]
-                                        )}
-                                    >
-                                        <Text style={styles.pointChipText}>{i + 1}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-                            <View style={styles.reviewBtns}>
-                                <TouchableOpacity style={styles.reviewBtnModifier} onPress={backToDrawMode}>
-                                    <MaterialCommunityIcons name="pencil" size={20} color="#111" />
-                                    <Text style={styles.reviewBtnModifierText}>Modifier</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.reviewBtnValider} onPress={validateFromReview}>
-                                    <MaterialCommunityIcons name="check-circle" size={20} color="#fff" />
-                                    <Text style={styles.reviewBtnValiderText}>Valider ce tracé</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    )}
-                </View>
-            </Modal>
-
-            {/* ══════════════════════════════════════════════
-                Modal HISTORIQUE
-            ══════════════════════════════════════════════ */}
+            {/* Modal HISTORIQUE */}
             <Modal visible={showHistModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
@@ -1018,46 +809,21 @@ export default function IdentificationsScreen({ navigation }) {
                                 <MaterialCommunityIcons name="close" size={24} color="#666" />
                             </TouchableOpacity>
                         </View>
-
                         <View style={styles.inputWrapper}>
-                            <TextInput
-                                style={styles.textInput}
-                                value={histAnnee}
-                                onChangeText={setHistAnnee}
-                                placeholder="Année"
-                                placeholderTextColor={COLORS.textDisabled}
-                                keyboardType="numeric"
-                            />
+                            <TextInput style={styles.textInput} value={histAnnee} onChangeText={setHistAnnee} placeholder="Année" placeholderTextColor={COLORS.textDisabled} keyboardType="numeric" />
                         </View>
-
                         <View style={styles.pickerWrapper}>
-                            <Picker
-                                selectedValue={histCrop}
-                                onValueChange={(val, idx) => {
-                                    setHistCrop(val);
-                                    if (idx > 0) setHistCropsLabel(cultures[idx - 1].nom);
-                                }}
-                                style={styles.picker}
-                            >
+                            <Picker selectedValue={histCrop} onValueChange={(val, idx) => { setHistCrop(val); if (idx > 0) setHistCropsLabel(cultures[idx - 1].nom); }} style={styles.picker}>
                                 <Picker.Item label="Crops" value="" color={COLORS.textDisabled} />
-                                {cultures.map((c) => (
-                                    <Picker.Item key={c.id} label={c.nom} value={c.id} />
-                                ))}
+                                {cultures.map((c) => (<Picker.Item key={c.id} label={c.nom} value={c.id} />))}
                             </Picker>
                         </View>
-
-                        <TouchableOpacity
-                            style={styles.customSelect}
-                            onPress={() => setShowChemModal(true)}
-                        >
+                        <TouchableOpacity style={styles.customSelect} onPress={() => setShowChemModal(true)}>
                             <Text style={[styles.selectText, (histChemicals.herbicides || histChemicals.engrais) ? {} : { color: COLORS.textDisabled }]}>
-                                {(histChemicals.herbicides || histChemicals.engrais)
-                                    ? `${histChemicals.herbicides ? 'Herbicides' : ''}${histChemicals.herbicides && histChemicals.engrais ? ', ' : ''}${histChemicals.engrais ? 'Engrais chimique' : ''}`
-                                    : 'Chemicals'}
+                                {(histChemicals.herbicides || histChemicals.engrais) ? `${histChemicals.herbicides ? 'Herbicides' : ''}${histChemicals.herbicides && histChemicals.engrais ? ', ' : ''}${histChemicals.engrais ? 'Engrais chimique' : ''}` : 'Chemicals'}
                             </Text>
                             <MaterialCommunityIcons name="chevron-down" size={24} color="#666" />
                         </TouchableOpacity>
-
                         <TouchableOpacity style={styles.modalSubmitBtn} onPress={handleAddHistorique}>
                             <Text style={styles.modalSubmitText}>Ajouter</Text>
                         </TouchableOpacity>
@@ -1070,31 +836,14 @@ export default function IdentificationsScreen({ navigation }) {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalSmallContent}>
                         <Text style={styles.modalSubTitle}>Sélectionnner Chemicals</Text>
-
-                        <TouchableOpacity
-                            style={styles.checkRow}
-                            onPress={() => setHistChemicals(prev => ({ ...prev, herbicides: !prev.herbicides }))}
-                        >
+                        <TouchableOpacity style={styles.checkRow} onPress={() => setHistChemicals(prev => ({ ...prev, herbicides: !prev.herbicides }))}>
                             <Text style={styles.checkLabel}>Herbicides</Text>
-                            <MaterialCommunityIcons
-                                name={histChemicals.herbicides ? "checkbox-marked" : "checkbox-blank-outline"}
-                                size={24}
-                                color={histChemicals.herbicides ? COLORS.identification : "#666"}
-                            />
+                            <MaterialCommunityIcons name={histChemicals.herbicides ? "checkbox-marked" : "checkbox-blank-outline"} size={24} color={histChemicals.herbicides ? COLORS.identification : "#666"} />
                         </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.checkRow}
-                            onPress={() => setHistChemicals(prev => ({ ...prev, engrais: !prev.engrais }))}
-                        >
+                        <TouchableOpacity style={styles.checkRow} onPress={() => setHistChemicals(prev => ({ ...prev, engrais: !prev.engrais }))}>
                             <Text style={styles.checkLabel}>Engrais chimique</Text>
-                            <MaterialCommunityIcons
-                                name={histChemicals.engrais ? "checkbox-marked" : "checkbox-blank-outline"}
-                                size={24}
-                                color={histChemicals.engrais ? COLORS.identification : "#666"}
-                            />
+                            <MaterialCommunityIcons name={histChemicals.engrais ? "checkbox-marked" : "checkbox-blank-outline"} size={24} color={histChemicals.engrais ? COLORS.identification : "#666"} />
                         </TouchableOpacity>
-
                         <TouchableOpacity style={styles.okBtn} onPress={() => setShowChemModal(false)}>
                             <Text style={styles.okBtnText}>OK</Text>
                         </TouchableOpacity>
@@ -1102,9 +851,7 @@ export default function IdentificationsScreen({ navigation }) {
                 </View>
             </Modal>
 
-            {/* ══════════════════════════════════════════════
-                Modal SIGNATURE
-            ══════════════════════════════════════════════ */}
+            {/* Modal SIGNATURE */}
             <Modal visible={signatureVisible} animationType="slide">
                 <View style={styles.sigContainer}>
                     <View style={styles.sigHeader}>
@@ -1112,17 +859,8 @@ export default function IdentificationsScreen({ navigation }) {
                         <Text style={styles.sigSubtitle}>Signez dans le cadre blanc ci-dessous</Text>
                     </View>
                     <View style={styles.sigCanvas}>
-                        <SignatureScreen
-                            ref={refSignature}
-                            onOK={handleSignature}
-                            onEmpty={() => Alert.alert('Attention', 'Veuillez signer avant de valider.')}
-                            descriptionText=""
-                            webStyle={`
-                                .m-signature-pad { border:none; box-shadow:none; height:100%; }
-                                .m-signature-pad--footer { display:none; }
-                                body,html { height:100%; overflow:hidden; background:#fff; }
-                            `}
-                        />
+                        <SignatureScreen ref={refSignature} onOK={handleSignature} onEmpty={() => Alert.alert('Attention', 'Veuillez signer avant de valider.')} descriptionText=""
+                            webStyle={`.m-signature-pad { border:none; box-shadow:none; height:100%; } .m-signature-pad--footer { display:none; } body,html { height:100%; overflow:hidden; background:#fff; }`} />
                     </View>
                     <View style={styles.sigBtns}>
                         <TouchableOpacity style={styles.sigBtnEffacer} onPress={() => refSignature.current?.clearSignature()}>
@@ -1140,17 +878,13 @@ export default function IdentificationsScreen({ navigation }) {
                 </View>
             </Modal>
 
-            {/* ══════════════════════════════════════════════
-                Modal ARBRE
-            ══════════════════════════════════════════════ */}
+            {/* Modal ARBRE */}
             <Modal visible={showArbreModal} transparent animationType="slide">
                 <View style={styles.arbreModalOverlay}>
                     <View style={styles.arbreModalBox}>
                         <Text style={styles.arbreModalTitle}>Ajouter un arbre</Text>
-                        <TextInput style={styles.arbreInput} value={currentArbreNom} onChangeText={setCurrentArbreNom}
-                            placeholder="Nom de l'arbre" placeholderTextColor={COLORS.textDisabled} />
-                        <TextInput style={styles.arbreInput} value={currentArbreNombre} onChangeText={setCurrentArbreNombre}
-                            placeholder="Nombre" keyboardType="numeric" placeholderTextColor={COLORS.textDisabled} />
+                        <TextInput style={styles.arbreInput} value={currentArbreNom} onChangeText={setCurrentArbreNom} placeholder="Nom de l'arbre" placeholderTextColor={COLORS.textDisabled} />
+                        <TextInput style={styles.arbreInput} value={currentArbreNombre} onChangeText={setCurrentArbreNombre} placeholder="Nombre" keyboardType="numeric" placeholderTextColor={COLORS.textDisabled} />
                         <View style={styles.arbreModalBtns}>
                             <TouchableOpacity style={styles.arbreBtnCancel} onPress={() => setShowArbreModal(false)}>
                                 <Text style={styles.arbreBtnText}>Annuler</Text>
@@ -1163,7 +897,6 @@ export default function IdentificationsScreen({ navigation }) {
                 </View>
             </Modal>
 
-            {/* Overlay téléchargement */}
             {downloadingTiles && (
                 <View style={styles.downloadOverlay}>
                     <ActivityIndicator size="large" color="#fff" />
@@ -1174,144 +907,65 @@ export default function IdentificationsScreen({ navigation }) {
                     <Text style={styles.downloadPct}>{downloadProgress}%</Text>
                 </View>
             )}
+
             {showPicker && (
-                <DateTimePicker
-                    value={getPickerDate()}
-                    mode="date"
-                    display="default"
-                    onChange={onPickerChange}
-                />
+                <DateTimePicker value={getPickerDate()} mode="date" display="default" onChange={onPickerChange} />
             )}
         </View>
     );
 }
 
-// ─────────────────────────────────────────────────────────────
-// STYLES
-// ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F5F5F5' },
     scrollArea: { flex: 1 },
-
     card: { backgroundColor: '#fff', marginBottom: 8, paddingVertical: 12, paddingHorizontal: 16 },
     togglesCard: { backgroundColor: '#fff', marginBottom: 8 },
     calendarCard: { backgroundColor: '#fff', marginBottom: 8, paddingHorizontal: 16, paddingVertical: 12 },
     commentCard: { backgroundColor: '#fff', marginBottom: 8, paddingHorizontal: 16, paddingVertical: 8 },
-
-    floatingInputContainer: {
-        position: 'relative',
-        marginBottom: 16,
-        marginTop: 8,
-    },
-    floatingLabelContainer: {
-        position: 'absolute',
-        top: -10,
-        left: 12,
-        backgroundColor: '#fff',
-        paddingHorizontal: 6,
-        zIndex: 1,
-    },
-    floatingLabel: {
-        fontSize: 12,
-        color: '#666',
-    },
-    floatingInputRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#555',
-        borderRadius: 8,
-        paddingHorizontal: 14,
-        minHeight: 52,
-        backgroundColor: '#fff',
-    },
-    floatingInputValue: {
-        flex: 1,
-        fontSize: 16,
-        color: '#111',
-    },
-
+    floatingInputContainer: { position: 'relative', marginBottom: 16, marginTop: 8 },
+    floatingLabelContainer: { position: 'absolute', top: -10, left: 12, backgroundColor: '#fff', paddingHorizontal: 6, zIndex: 1 },
+    floatingLabel: { fontSize: 12, color: '#666' },
+    floatingInputRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#555', borderRadius: 8, paddingHorizontal: 14, minHeight: 52, backgroundColor: '#fff' },
+    floatingInputValue: { flex: 1, fontSize: 16, color: '#111' },
     picker: { flex: 1, height: 52, color: COLORS.textPrimary, backgroundColor: 'transparent' },
-
     superficieBox: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E0E0E0' },
     superficieLabel: { fontSize: 12, color: COLORS.textDisabled, marginBottom: 2 },
     superficieValue: { fontSize: 22, fontWeight: '900', color: '#111' },
     mapIconBtn: { width: 52, height: 52, borderRadius: 14, backgroundColor: '#1A1A2E', alignItems: 'center', justifyContent: 'center' },
-
     coordsBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 16, marginBottom: 10, padding: 8, backgroundColor: '#E8F5E9', borderRadius: 8 },
     coordsBadgeText: { fontSize: 12, fontWeight: '700', color: '#2E7D32', flex: 1 },
     editCoordsBtn: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     editCoordsText: { fontSize: 11, color: COLORS.identification, fontWeight: '700' },
-
     sectionBlock: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8, backgroundColor: '#F5F5F5' },
     sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     sectionBigTitle: { fontSize: 14, fontWeight: '800', color: '#111', flex: 1 },
     addIconBtn: { padding: 4 },
     emptyText: { textAlign: 'center', color: COLORS.textDisabled, fontSize: 13, marginTop: 8 },
-
     toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
     toggleLabel: { fontSize: 15, color: '#111', flex: 1, paddingRight: 12 },
     inlineToggle: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 12, borderBottomWidth: 1, borderBottomColor: '#E0E0E0' },
     inlineToggleLabel: { fontSize: 15, color: '#111', flex: 1 },
-
-    commentInput: { fontSize: 14, color: '#111', minHeight: 80, textAlignVertical: 'top', paddingTop: 8 },
-
-    dateRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E0E0E0', borderRadius: 8, paddingHorizontal: 12, marginBottom: 10, backgroundColor: '#fff' },
-    dateInput: { flex: 1, height: 50, fontSize: 14, color: '#111' },
-    dateIcon: { marginLeft: 8 },
-
     arbreRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0', backgroundColor: '#fff' },
     arbreText: { fontSize: 14, color: '#111' },
     arbreCount: { fontSize: 14, fontWeight: 'bold', color: COLORS.identification },
-
     photoBox: { height: 120, backgroundColor: '#fff', marginBottom: 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     fullImage: { width: '100%', height: '100%' },
-
     signatureSection: { backgroundColor: '#fff', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, marginBottom: 8 },
     signatureHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     signatureLabel: { fontSize: 15, color: '#111', fontWeight: '600' },
     signatureBox: { height: 160, borderWidth: 1, borderColor: '#E0E0E0', borderRadius: 8, backgroundColor: '#FAFAFA', overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
     signaturePlaceholder: { alignItems: 'center', gap: 8 },
     signaturePlaceholderText: { fontSize: 13, color: COLORS.textDisabled },
-
     submitBtn: { backgroundColor: '#1A1A2E', margin: 16, padding: 18, borderRadius: 40, alignItems: 'center' },
     submitBtnText: { color: '#fff', fontWeight: '900', fontSize: 16 },
+    submitBtnCorrection: { backgroundColor: '#DC2626' },
+    rejetBanner: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 16, padding: 14, margin: 12, marginBottom: 8 },
+    rejetHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    rejetTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: '#991B1B' },
+    rejetMotif: { fontSize: 15, color: '#7F1D1D', marginTop: 8, lineHeight: 21 },
+    rejetHint: { fontSize: 12, color: '#B91C1C', marginTop: 8 },
     btnDisabled: { opacity: 0.6 },
-
     offlinePill: { position: 'absolute', bottom: 100, right: 16, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', elevation: 6 },
-
-    // Map
-    modalFull: { flex: 1 },
-    map: { flex: 1 },
-    mapHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 50, paddingBottom: 12, backgroundColor: '#fff', elevation: 3 },
-    mapHeaderBack: { padding: 4, marginRight: 10 },
-    mapHeaderTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: '#111' },
-    mapHeaderBadge: { backgroundColor: '#FF6F00', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-    mapHeaderBadgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
-    mapOverlayTop: { position: 'absolute', top: 110, left: 20, right: 20, backgroundColor: 'rgba(255,255,255,0.93)', padding: 10, borderRadius: 12, alignItems: 'center' },
-    mapAreaText: { fontSize: 20, fontWeight: '900', color: COLORS.identification },
-    mapPointsText: { fontSize: 12, color: COLORS.textDisabled, marginTop: 2 },
-    btnCenterMap: { position: 'absolute', right: 16, top: 180, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', elevation: 5 },
-    centerOuter: { width: 32, height: 32, borderRadius: 16, borderWidth: 3, borderColor: '#333', alignItems: 'center', justifyContent: 'center' },
-    centerInner: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#333' },
-    mapControls: { position: 'absolute', bottom: 40, left: 20, right: 20, flexDirection: 'row', justifyContent: 'center', gap: 12 },
-    mapActionBtn: { backgroundColor: COLORS.identification, padding: 14, borderRadius: 20, alignItems: 'center', minWidth: 85 },
-    mapActionText: { color: '#fff', fontWeight: '800', fontSize: 11, marginTop: 4 },
-
-    reviewPanel: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, elevation: 10 },
-    reviewInfo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-    reviewInfoText: { fontSize: 12, color: '#666', flex: 1 },
-    pointsList: { marginBottom: 14 },
-    pointChip: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#2196F3', alignItems: 'center', justifyContent: 'center', marginRight: 8, elevation: 2 },
-    pointChipFirst: { backgroundColor: '#4CAF50' },
-    pointChipText: { color: '#fff', fontWeight: '900', fontSize: 13 },
-    reviewBtns: { flexDirection: 'row', gap: 12 },
-    reviewBtnModifier: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F0F0F0', borderRadius: 14, padding: 14, gap: 6 },
-    reviewBtnModifierText: { fontWeight: '800', color: '#111', fontSize: 15 },
-    reviewBtnValider: { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1565C0', borderRadius: 14, padding: 14, gap: 6 },
-    reviewBtnValiderText: { fontWeight: '800', color: '#fff', fontSize: 15 },
-
-    // Signature Modal
     sigContainer: { flex: 1, backgroundColor: '#F5F5F5' },
     sigHeader: { paddingTop: 55, paddingBottom: 16, paddingHorizontal: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E0E0E0', alignItems: 'center' },
     sigTitle: { fontSize: 18, fontWeight: '800', color: '#111' },
@@ -1323,8 +977,6 @@ const styles = StyleSheet.create({
     sigBtnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
     sigBtnAnnuler: { padding: 14, alignItems: 'center' },
     sigBtnAnnulerText: { color: '#E53935', fontWeight: '700', fontSize: 15 },
-
-    // Arbre Modal
     arbreModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
     arbreModalBox: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24 },
     arbreModalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 16 },
@@ -1333,100 +985,30 @@ const styles = StyleSheet.create({
     arbreBtnCancel: { flex: 1, backgroundColor: '#F0F0F0', borderRadius: 10, padding: 14, alignItems: 'center' },
     arbreBtnAdd: { flex: 1, backgroundColor: COLORS.identification, borderRadius: 10, padding: 14, alignItems: 'center' },
     arbreBtnText: { fontWeight: 'bold', fontSize: 15 },
-
-    // Download
     downloadOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', gap: 16 },
     downloadText: { color: '#fff', fontWeight: '800', fontSize: 16 },
     progressBar: { width: '70%', height: 10, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 5, overflow: 'hidden' },
     progressFill: { height: '100%', backgroundColor: '#fff', borderRadius: 5 },
     downloadPct: { color: '#fff', fontWeight: '900', fontSize: 20 },
-
-    // Historique Items
-    histItemCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fff',
-        marginHorizontal: 16,
-        padding: 16,
-        borderRadius: 12,
-        marginBottom: 8,
-        borderWidth: 1,
-        borderColor: '#E0E0E0',
-        ...SHADOWS.small
-    },
+    histItemCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 16, padding: 16, borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: '#E0E0E0', ...SHADOWS.small },
     histItemInfo: { flex: 1 },
     histItemTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
     histItemSub: { fontSize: 13, color: COLORS.textSecondary, marginTop: 4 },
-
-    // Modal Styles
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        padding: 20
-    },
-    modalContent: {
-        backgroundColor: '#fff',
-        borderRadius: 24,
-        padding: 24,
-        ...SHADOWS.medium
-    },
-    modalSmallContent: {
-        backgroundColor: '#fff',
-        borderRadius: 24,
-        padding: 24,
-        marginHorizontal: 10,
-        ...SHADOWS.medium
-    },
-    modalHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 24
-    },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+    modalContent: { backgroundColor: '#fff', borderRadius: 24, padding: 24, ...SHADOWS.medium },
+    modalSmallContent: { backgroundColor: '#fff', borderRadius: 24, padding: 24, marginHorizontal: 10, ...SHADOWS.medium },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
     modalTitle: { fontSize: 20, fontWeight: '800', color: COLORS.textPrimary },
     modalSubTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 16 },
-
-    customSelect: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#D0D0D0',
-        height: 56,
-        borderRadius: 10,
-        paddingHorizontal: 14,
-        marginTop: 12,
-        backgroundColor: '#fff'
-    },
+    inputWrapper: { marginBottom: 12 },
+    textInput: { borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 10, padding: 14, fontSize: 15, color: '#111' },
+    pickerWrapper: { borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 10, marginBottom: 12, overflow: 'hidden' },
+    customSelect: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#D0D0D0', height: 56, borderRadius: 10, paddingHorizontal: 14, marginTop: 12, backgroundColor: '#fff' },
     selectText: { flex: 1, fontSize: 15, color: '#111' },
-
-    checkRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 14,
-        borderBottomWidth: 0.5,
-        borderBottomColor: '#F0F0F0'
-    },
+    checkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 0.5, borderBottomColor: '#F0F0F0' },
     checkLabel: { fontSize: 16, color: COLORS.textPrimary },
-
-    okBtn: {
-        backgroundColor: COLORS.identification,
-        paddingVertical: 12,
-        paddingHorizontal: 30,
-        borderRadius: 25,
-        alignSelf: 'flex-end',
-        marginTop: 24
-    },
+    okBtn: { backgroundColor: COLORS.identification, paddingVertical: 12, paddingHorizontal: 30, borderRadius: 25, alignSelf: 'flex-end', marginTop: 24 },
     okBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-
-    modalSubmitBtn: {
-        backgroundColor: COLORS.identification,
-        height: 56,
-        borderRadius: 28,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 32
-    },
+    modalSubmitBtn: { backgroundColor: COLORS.identification, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: 32 },
     modalSubmitText: { color: '#fff', fontSize: 16, fontWeight: '900' },
 });

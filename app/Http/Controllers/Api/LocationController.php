@@ -60,7 +60,43 @@ class LocationController extends Controller
             $query->where('controleur_id', $request->user()->id);
         }
 
-        return response()->json($query->get());
+        // Canton et préfecture sont affichés dans la liste mobile
+        return response()->json($query->with(['canton:id,nom', 'prefecture:id,nom'])->orderBy('nom')->get());
+    }
+
+    /**
+     * Fiche d'un village (mobile) : localisation, organisations et producteurs du contrôleur.
+     */
+    public function village(Request $request, Village $village)
+    {
+        $user = $request->user();
+        if ((int) $village->controleur_id !== (int) $user->id) {
+            return response()->json(['message' => 'Accès refusé.'], 403);
+        }
+
+        $village->load([
+            'region:id,nom', 'prefecture:id,nom', 'commune:id,nom', 'canton:id,nom',
+            'producteurs' => fn ($q) => $q->withoutGlobalScopes()
+                ->where('controleur_id', $user->id)
+                ->select('id', 'village_id', 'code', 'nom', 'prenom', 'sexe', 'telephone', 'statut')
+                ->orderBy('nom'),
+        ]);
+
+        $organisations = \App\Models\OrganisationPaysanne::where('village_id', $village->id)
+            ->where(function ($q) use ($user) {
+                $q->where('controleur_id', $user->id);
+                if ($user->zone_id) {
+                    $q->orWhere('zone_id', $user->zone_id);
+                }
+            })
+            ->select('id', 'nom', 'village_id', 'zone_id')
+            ->orderBy('nom')
+            ->get();
+
+        return response()->json(array_merge($village->toArray(), [
+            'organisations' => $organisations,
+            'producteurs_total' => $village->producteurs()->withoutGlobalScopes()->count(),
+        ]));
     }
 
     /**

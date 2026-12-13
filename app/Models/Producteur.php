@@ -38,6 +38,7 @@ class Producteur extends Model
     public function controleur(): BelongsTo    { return $this->belongsTo(User::class, 'controleur_id'); }
     public function parcelles(): HasMany       { return $this->hasMany(Parcelle::class); }
     public function identifications(): HasMany { return $this->hasMany(Identification::class); }
+    public function controles(): HasMany       { return $this->hasMany(Controle::class); }
 
     public function scopeActif(Builder $q): Builder   { return $q->where('est_actif', true); }
     public function scopeDeZone(Builder $q, ?int $id): Builder

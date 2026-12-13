@@ -58,6 +58,9 @@ class Identification extends Model
     public function controleur(): BelongsTo { return $this->belongsTo(User::class, 'controleur_id'); }
     public function validateur(): BelongsTo { return $this->belongsTo(User::class, 'valide_par'); }
     public function parcelle(): BelongsTo { return $this->belongsTo(Parcelle::class); }
+    public function culture(): BelongsTo { return $this->belongsTo(Culture::class); }
+    public function villageRef(): BelongsTo { return $this->belongsTo(Village::class, 'village_id'); }
+    public function organisationRef(): BelongsTo { return $this->belongsTo(OrganisationPaysanne::class, 'organisation_id'); }
 
     public function validations(): HasMany
     {

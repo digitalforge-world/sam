@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as SecureStore from 'expo-secure-store';
 import { ActivityIndicator, View, StatusBar, TouchableOpacity, Text, StyleSheet } from 'react-native';
@@ -20,6 +20,7 @@ import MesIdentificationsScreen from '../screens/Identifications/MesIdentificati
 import SyncScreen from '../screens/Sync/SyncScreen'; // ← NOUVEAU
 
 import { setUnauthenticatedHandler, getQueue } from '../api/client';
+import { useOtaUpdates } from '../utils/otaUpdates';
 import { COLORS } from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -61,6 +62,9 @@ function SyncHeaderButton({ navigation }) {
 export default function AppNavigator() {
     const [isLoading, setIsLoading] = useState(true);
     const [userToken, setUserToken] = useState(null);
+    const navigationRef = useNavigationContainerRef();
+    // Mises à jour OTA : vérifiées toutes les 60 s, appliquées sur l'accueil / la connexion
+    const applyPendingUpdate = useOtaUpdates(navigationRef);
 
     useEffect(() => {
         setUnauthenticatedHandler(() => setUserToken(null));
@@ -86,7 +90,7 @@ export default function AppNavigator() {
     }
 
     return (
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef} onStateChange={applyPendingUpdate}>
             <StatusBar barStyle="dark-content" backgroundColor="#fff" />
             <Stack.Navigator
                 screenOptions={({ navigation }) => ({

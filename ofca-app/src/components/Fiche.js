@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import apiClient from '../api/client';
+import apiClient, { messageErreur } from '../api/client';
 import { COLORS, SHADOWS } from '../theme';
 
 // ─────────────────────────────────────────────────────────────
@@ -46,15 +46,15 @@ export function useFiche(url, { noCache = false } = {}) {
             setData(res.data);
             setFromCache(!!res.fromCache);
         } catch (e) {
-            const status = e.response?.status;
-            setError(
-                status === 403 || status === 404
-                    ? "Vous n'avez pas accès à cette fiche."
-                    : e.response?.data?.message
-                    || (noCache
-                        ? 'Connexion internet nécessaire pour afficher cette fiche.'
-                        : 'Impossible de charger la fiche. Vérifiez votre connexion.'),
-            );
+            if (!e.response) {
+                setError(noCache
+                    ? 'Connexion internet nécessaire pour afficher cette fiche.'
+                    : 'Impossible de charger la fiche. Vérifiez votre connexion.');
+            } else if (e.response.status === 403) {
+                setError("Vous n'avez pas accès à cette fiche.");
+            } else {
+                setError(messageErreur(e, 'Impossible de charger la fiche.'));
+            }
         } finally {
             setLoading(false);
         }

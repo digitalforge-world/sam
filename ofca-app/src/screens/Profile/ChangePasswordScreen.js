@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import apiClient from '../../api/client';
+import apiClient, { messageErreur } from '../../api/client';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 
 function PasswordField({ label, value, onChange, error, visible, onToggle }) {
@@ -69,7 +69,7 @@ export default function ChangePasswordScreen({ navigation }) {
             if (data?.errors) {
                 setErrors(Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, v[0]])));
             } else {
-                Alert.alert('Erreur', data?.message || 'Impossible de changer le mot de passe.');
+                Alert.alert('Erreur', messageErreur(err, 'Impossible de changer le mot de passe.'));
             }
         } finally {
             setSaving(false);

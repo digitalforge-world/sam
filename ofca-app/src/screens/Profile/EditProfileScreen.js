@@ -6,7 +6,7 @@ import {
 import * as SecureStore from 'expo-secure-store';
 import NetInfo from '@react-native-community/netinfo';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import apiClient from '../../api/client';
+import apiClient, { messageErreur } from '../../api/client';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 
 export default function EditProfileScreen({ navigation }) {
@@ -54,7 +54,7 @@ export default function EditProfileScreen({ navigation }) {
             if (data?.errors) {
                 setErrors(Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, v[0]])));
             } else {
-                Alert.alert('Erreur', data?.message || "Impossible d'enregistrer le profil.");
+                Alert.alert('Erreur', messageErreur(err, "Impossible d'enregistrer le profil."));
             }
         } finally {
             setSaving(false);

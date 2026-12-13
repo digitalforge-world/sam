@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import SignatureScreen from 'react-native-signature-canvas';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import apiClient from '../../api/client';
+import apiClient, { messageErreur } from '../../api/client';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 
 // Copie locale : la signature reste visible hors ligne
@@ -57,7 +57,7 @@ export default function MaSignatureScreen() {
             setMode('voir');
             Alert.alert('Signature enregistrée ✅');
         } catch (e) {
-            Alert.alert('Erreur', e.response?.data?.message || "Impossible d'enregistrer la signature.");
+            Alert.alert('Erreur', messageErreur(e, "Impossible d'enregistrer la signature."));
         } finally {
             setSaving(false);
         }
@@ -75,7 +75,7 @@ export default function MaSignatureScreen() {
                         await AsyncStorage.removeItem(SIGNATURE_CACHE_KEY);
                         setSignature(null);
                     } catch (e) {
-                        Alert.alert('Erreur', e.response?.data?.message || 'Impossible de supprimer la signature.');
+                        Alert.alert('Erreur', messageErreur(e, 'Impossible de supprimer la signature.'));
                     } finally {
                         setSaving(false);
                     }

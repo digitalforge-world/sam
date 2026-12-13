@@ -83,10 +83,20 @@ class ProducteurApiController extends Controller
 
     public function show(Producteur $producteur)
     {
-        if ($producteur->controleur_id !== Auth::id()) {
+        if ((int) $producteur->controleur_id !== (int) Auth::id()) {
             return response()->json(['message' => 'Accès refusé.'], 403);
         }
-        return response()->json($producteur->load(['zone', 'village', 'organisation', 'controleur', 'parcelles']));
+        return response()->json($producteur->load([
+            'zone', 'village', 'organisation', 'controleur:id,name,prenom', 'parcelles',
+            // Versions légères (sans photos / signatures base64) pour la fiche mobile
+            'identifications' => fn ($q) => $q
+                ->select('id', 'producteur_id', 'numero', 'nom_parcelle', 'superficie', 'statut', 'motif_rejet', 'created_at')
+                ->latest(),
+            'controles' => fn ($q) => $q
+                ->select('id', 'producteur_id', 'parcelle_id', 'culture_id', 'numero', 'superficie_bio', 'campagne', 'created_at')
+                ->with('culture:id,nom')
+                ->latest(),
+        ]));
     }
 
     public function update(Request $request, Producteur $producteur)

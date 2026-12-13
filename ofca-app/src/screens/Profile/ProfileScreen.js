@@ -6,11 +6,15 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import apiClient, { getQueue, syncAll } from '../../api/client';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../theme';
+import { SIGNATURE_CACHE_KEY } from './MaSignatureScreen';
 
-export default function ProfileScreen({ route }) {
+const ROLES = { controleur: 'Contrôleur', superviseur: 'Superviseur', admin: 'Administrateur' };
+
+export default function ProfileScreen({ route, navigation }) {
     const { setUserToken } = route.params;
     const [userInfo, setUserInfo] = useState(null);
     const [loggingOut, setLoggingOut] = useState(false);
@@ -22,10 +26,9 @@ export default function ProfileScreen({ route }) {
     const [syncing, setSyncing] = useState(false);
     const [syncProgress, setSyncProgress] = useState(null);
 
-    useEffect(() => { loadUser(); }, []);
-
-    // Recharger la file à chaque fois qu'on revient sur le profil
+    // Recharger le profil (après modification) et la file à chaque retour sur l'écran
     useFocusEffect(useCallback(() => {
+        loadUser();
         loadQueue();
         const unsub = NetInfo.addEventListener(state => setIsOnline(!!state.isConnected));
         return () => unsub();
@@ -65,6 +68,8 @@ export default function ProfileScreen({ route }) {
         } finally {
             await SecureStore.deleteItemAsync('userToken').catch(() => { });
             await SecureStore.deleteItemAsync('userInfo').catch(() => { });
+            // La signature du contrôleur ne doit pas rester sur un téléphone partagé
+            await AsyncStorage.removeItem(SIGNATURE_CACHE_KEY).catch(() => { });
             setUserToken(null);
         }
     };
@@ -122,10 +127,20 @@ export default function ProfileScreen({ route }) {
     const pendingCount = queueItems.filter(i => i.status === 'pending').length;
     const errorCount = queueItems.filter(i => i.status === 'error').length;
 
+    const nomComplet = [userInfo?.name, userInfo?.prenom].filter(Boolean).join(' ');
+    const roleNom = userInfo?.roles?.[0]?.name;
+    const role = ROLES[roleNom] ?? roleNom ?? 'Contrôleur';
+
     const infoItems = [
-        { icon: 'account-outline', label: 'Nom complet', value: userInfo?.name ?? '—', color: COLORS.primary },
+        { icon: 'account-outline', label: 'Nom complet', value: nomComplet || '—', color: COLORS.primary },
         { icon: 'email-outline', label: 'Adresse email', value: userInfo?.email ?? '—', color: COLORS.secondary },
-        { icon: 'shield-account-outline', label: 'Rôle', value: userInfo?.role ?? 'Contrôleur', color: COLORS.organisation },
+        { icon: 'shield-account-outline', label: 'Rôle', value: role, color: COLORS.organisation },
+    ];
+
+    const actions = [
+        { icon: 'account-edit-outline', label: 'Modifier mon profil', route: 'EditProfile', color: COLORS.primary },
+        { icon: 'lock-reset', label: 'Changer mon mot de passe', route: 'ChangePassword', color: COLORS.secondary },
+        { icon: 'draw', label: 'Ma signature', route: 'MaSignature', color: COLORS.signature },
     ];
 
     return (
@@ -134,14 +149,28 @@ export default function ProfileScreen({ route }) {
             {/* ── Avatar ──────────────────────────────────────── */}
             <View style={styles.avatarSection}>
                 <View style={styles.avatarCircle}>
-                    <Text style={styles.avatarText}>{getInitials(userInfo?.name)}</Text>
+                    <Text style={styles.avatarText}>{getInitials(nomComplet)}</Text>
                 </View>
-                <Text style={styles.userName}>{userInfo?.name ?? 'Contrôleur OFCA'}</Text>
+                <Text style={styles.userName}>{nomComplet || 'Contrôleur OFCA'}</Text>
                 <Text style={styles.userEmail}>{userInfo?.email ?? '—'}</Text>
                 <View style={styles.roleBadge}>
                     <MaterialCommunityIcons name="shield-check" size={13} color={COLORS.primary} />
-                    <Text style={styles.roleText}>{userInfo?.role ?? 'Agent de terrain'}</Text>
+                    <Text style={styles.roleText}>{role}</Text>
                 </View>
+            </View>
+
+            {/* ── Mon compte ───────────────────────────────────── */}
+            <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Mon compte</Text>
+                {actions.map((a) => (
+                    <TouchableOpacity key={a.route} style={styles.infoRow} onPress={() => navigation.navigate(a.route)} activeOpacity={0.7}>
+                        <View style={[styles.infoIcon, { backgroundColor: a.color + '18' }]}>
+                            <MaterialCommunityIcons name={a.icon} size={20} color={a.color} />
+                        </View>
+                        <Text style={[styles.infoValue, { flex: 1 }]}>{a.label}</Text>
+                        <MaterialCommunityIcons name="chevron-right" size={20} color={COLORS.textDisabled} />
+                    </TouchableOpacity>
+                ))}
             </View>
 
             {/* ── Carte Offline ────────────────────────────────── */}

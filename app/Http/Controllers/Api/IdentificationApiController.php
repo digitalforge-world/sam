@@ -101,10 +101,13 @@ class IdentificationApiController extends Controller
         }
 
         return response()->json($identification->load([
-            'producteur',
+            'producteur' => fn ($q) => $q->withoutGlobalScopes(),
             'controleur:id,name,prenom',
             'validateur:id,name,prenom',
             'validations.user:id,name,prenom',
+            'culture:id,nom',
+            'villageRef:id,nom',
+            'organisationRef' => fn ($q) => $q->withoutGlobalScopes()->select('id', 'nom'),
         ]));
     }
 

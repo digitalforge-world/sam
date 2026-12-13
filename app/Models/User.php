@@ -17,8 +17,9 @@ class User extends Authenticatable
         'name', 'prenom', 'email', 'password', 'type', 'zone_id', 'est_actif',
     ];
 
+    // La signature (image base64) n'est renvoyée que par GET /api/user/signature
     protected $hidden = [
-        'password', 'remember_token',
+        'password', 'remember_token', 'signature',
     ];
 
     protected function casts(): array

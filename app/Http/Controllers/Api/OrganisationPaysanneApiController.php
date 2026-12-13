@@ -55,10 +55,25 @@ class OrganisationPaysanneApiController extends Controller
 
     public function show(OrganisationPaysanne $organisation)
     {
-        if ($organisation->controleur_id !== Auth::id()) {
+        $user = Auth::user();
+        // Même règle que la liste : ses propres organisations ou celles de sa zone
+        $autorise = (int) $organisation->controleur_id === (int) $user->id
+            || ($user->zone_id && (int) $organisation->zone_id === (int) $user->zone_id);
+        if (! $autorise) {
             return response()->json(['message' => 'Accès refusé.'], 403);
         }
-        return response()->json($organisation->load(['zone', 'village', 'controleur', 'producteurs']));
+
+        $organisation->load([
+            'zone', 'village', 'controleur:id,name,prenom',
+            // Seuls les producteurs du contrôleur (dont il peut ouvrir la fiche)
+            'producteurs' => fn ($q) => $q->withoutGlobalScopes()
+                ->where('controleur_id', $user->id)
+                ->select('id', 'organisation_paysanne_id', 'code', 'nom', 'prenom', 'sexe', 'telephone', 'statut')
+                ->orderBy('nom'),
+        ]);
+        $organisation->setAttribute('producteurs_total', $organisation->producteurs()->withoutGlobalScopes()->count());
+
+        return response()->json($organisation);
     }
 
     public function update(Request $request, OrganisationPaysanne $organisation)

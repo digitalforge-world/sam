@@ -17,7 +17,16 @@ Route::name('api.')->group(function () {
     Route::middleware(['auth:sanctum', \App\Http\Middleware\CheckActiveApi::class])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/user', [AuthController::class, 'user']);
+
+        // Profil du contrôleur (mobile)
+        Route::put('/user', [\App\Http\Controllers\Api\ProfileApiController::class, 'update']);
+        Route::put('/user/password', [\App\Http\Controllers\Api\ProfileApiController::class, 'updatePassword']);
+        Route::get('/user/signature', [\App\Http\Controllers\Api\ProfileApiController::class, 'signature']);
+        Route::put('/user/signature', [\App\Http\Controllers\Api\ProfileApiController::class, 'updateSignature']);
+        Route::delete('/user/signature', [\App\Http\Controllers\Api\ProfileApiController::class, 'deleteSignature']);
+
         Route::get('/villages', [LocationController::class, 'villages']);
+        Route::get('/villages/{village}', [LocationController::class, 'village']);
         Route::get('/zones', [LocationController::class, 'zones']);
         Route::get('/cultures', [\App\Http\Controllers\Api\CultureApiController::class, 'index']);
         Route::get('/parametres', [\App\Http\Controllers\Api\ParametreApiController::class, 'index']);

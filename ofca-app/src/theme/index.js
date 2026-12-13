@@ -33,6 +33,8 @@ export const COLORS = {
     profileSurface: '#f9fafb',
     validation: '#6366f1',   // Indigo
     validationSurface: '#eef2ff',
+    signature: '#0d9488',    // Sarcelle
+    signatureSurface: '#f0fdfa',
 
     // Neutres
     white: '#ffffff',
@@ -193,6 +195,15 @@ export const MENU_ITEMS = [
         color: COLORS.credit,
         surface: COLORS.creditSurface,
         description: 'Demandes de crédit',
+    },
+    {
+        title: 'Signature',
+        route: 'MaSignature',
+        icon: 'draw',
+        iconFamily: 'MaterialCommunityIcons',
+        color: COLORS.signature,
+        surface: COLORS.signatureSurface,
+        description: 'Signer / modifier',
     },
     {
         title: 'Mon Profil',

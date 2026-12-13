@@ -33,7 +33,11 @@ export default function VillagesScreen({ navigation }) {
     };
 
     const renderVillage = ({ item }) => (
-        <TouchableOpacity style={styles.card} activeOpacity={0.7}>
+        <TouchableOpacity
+            style={styles.card}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('VillageDetail', { id: item.id })}
+        >
             <View style={[styles.iconCircle, { backgroundColor: COLORS.villageSurface }]}>
                 <MaterialCommunityIcons name="home-city-outline" size={24} color={COLORS.village} />
             </View>

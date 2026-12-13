@@ -11,7 +11,7 @@ import apiClient from '../../api/client';
 import { COLORS } from '../../theme';
 import LoadingScreen from '../../components/LoadingScreen';
 
-export default function ProducteursScreen({ navigation }) {
+export default function CreateProducteurScreen({ navigation }) {
 
     const [villages, setVillages] = useState([]);
     const [organisations, setOrganisations] = useState([]);

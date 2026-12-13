@@ -118,7 +118,11 @@ export default function MesIdentificationsScreen({ navigation, route }) {
         const superficie = item.superficie != null ? `${Number(item.superficie).toFixed(4)} ha` : '—';
 
         return (
-            <View style={[styles.card, item.statut === 'REJETE' && styles.cardRejet]}>
+            <TouchableOpacity
+                style={[styles.card, item.statut === 'REJETE' && styles.cardRejet]}
+                activeOpacity={0.75}
+                onPress={() => navigation.navigate('IdentificationDetail', { id: item.id })}
+            >
                 <View style={styles.cardTop}>
                     <Text style={styles.cardTitle} numberOfLines={1}>{item.nom_parcelle || item.numero}</Text>
                     <View style={[styles.badge, { backgroundColor: s.surface }]}>
@@ -161,7 +165,7 @@ export default function MesIdentificationsScreen({ navigation, route }) {
                         </Text>
                     </View>
                 )}
-            </View>
+            </TouchableOpacity>
         );
     };
 

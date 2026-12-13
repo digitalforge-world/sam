@@ -12,11 +12,21 @@ import VillagesScreen from '../screens/Villages/VillagesScreen';
 import CreateVillageScreen from '../screens/Villages/CreateVillageScreen';
 import OrganisationsScreen from '../screens/Organisations/OrganisationsScreen';
 import ProducteursScreen from '../screens/Producteurs/ProducteursScreen';
+import CreateProducteurScreen from '../screens/Producteurs/CreateProducteurScreen';
 import ExportationsScreen from '../screens/Exportations/ExportationsScreen';
 import CreditsScreen from '../screens/Credits/CreditsScreen';
 import ControlesScreen from '../screens/Controles/ControlesScreen';
+import ControlesListScreen from '../screens/Controles/ControlesListScreen';
 import IdentificationsScreen from '../screens/Identifications/IdentificationsScreen';
 import MesIdentificationsScreen from '../screens/Identifications/MesIdentificationsScreen';
+import VillageDetailScreen from '../screens/Fiches/VillageDetailScreen';
+import OrganisationDetailScreen from '../screens/Fiches/OrganisationDetailScreen';
+import ProducteurDetailScreen from '../screens/Fiches/ProducteurDetailScreen';
+import ControleDetailScreen from '../screens/Fiches/ControleDetailScreen';
+import IdentificationDetailScreen from '../screens/Fiches/IdentificationDetailScreen';
+import EditProfileScreen from '../screens/Profile/EditProfileScreen';
+import ChangePasswordScreen from '../screens/Profile/ChangePasswordScreen';
+import MaSignatureScreen from '../screens/Profile/MaSignatureScreen';
 import SyncScreen from '../screens/Sync/SyncScreen'; // ← NOUVEAU
 
 import { setUnauthenticatedHandler, getQueue } from '../api/client';
@@ -120,13 +130,27 @@ export default function AppNavigator() {
                         <Stack.Screen name="Villages" component={VillagesScreen} options={{ title: 'Gestion des Villages' }} />
                         <Stack.Screen name="CreateVillage" component={CreateVillageScreen} options={{ title: 'Nouveau Village' }} />
                         <Stack.Screen name="Organisations" component={OrganisationsScreen} options={{ title: 'Organisations Paysannes' }} />
-                        <Stack.Screen name="Producteurs" component={ProducteursScreen} options={{ title: 'Ajouter un producteur' }} />
+                        <Stack.Screen name="Producteurs" component={ProducteursScreen} options={{ title: 'Producteurs' }} />
+                        <Stack.Screen name="CreateProducteur" component={CreateProducteurScreen} options={{ title: 'Ajouter un producteur' }} />
                         <Stack.Screen name="Exportations" component={ExportationsScreen} options={{ title: 'Exportations' }} />
                         <Stack.Screen name="Credits" component={CreditsScreen} options={{ title: 'Demandes de Crédit' }} />
-                        <Stack.Screen name="Controles" component={ControlesScreen} options={{ title: 'Contrôle interne' }} />
+                        <Stack.Screen name="Controles" component={ControlesListScreen} options={{ title: 'Contrôles internes' }} />
+                        <Stack.Screen name="NouveauControle" component={ControlesScreen} options={{ title: 'Nouveau contrôle interne' }} />
                         <Stack.Screen name="Identifications" component={IdentificationsScreen} options={{ title: 'Identifications GPS' }} />
                         <Stack.Screen name="MesIdentifications" component={MesIdentificationsScreen} options={{ title: 'Mes identifications' }} />
                         <Stack.Screen name="Profile" component={ProfileScreen} initialParams={{ setUserToken }} options={{ title: 'Mon Profil' }} />
+
+                        {/* ── Fiches de consultation ── */}
+                        <Stack.Screen name="VillageDetail" component={VillageDetailScreen} options={{ title: 'Fiche village' }} />
+                        <Stack.Screen name="OrganisationDetail" component={OrganisationDetailScreen} options={{ title: 'Fiche organisation' }} />
+                        <Stack.Screen name="ProducteurDetail" component={ProducteurDetailScreen} options={{ title: 'Fiche producteur' }} />
+                        <Stack.Screen name="ControleDetail" component={ControleDetailScreen} options={{ title: 'Fiche contrôle interne' }} />
+                        <Stack.Screen name="IdentificationDetail" component={IdentificationDetailScreen} options={{ title: 'Fiche identification' }} />
+
+                        {/* ── Compte du contrôleur ── */}
+                        <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Modifier mon profil' }} />
+                        <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: 'Changer mon mot de passe' }} />
+                        <Stack.Screen name="MaSignature" component={MaSignatureScreen} options={{ title: 'Ma signature' }} />
 
                         {/* ── NOUVEAU : écran de synchronisation ── */}
                         <Stack.Screen

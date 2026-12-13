@@ -13,7 +13,7 @@ import { COLORS, RADIUS, SPACING } from '../../theme';
 import LoadingScreen from '../../components/LoadingScreen';
 import EmptyState from '../../components/EmptyState';
 
-export default function OrganisationsScreen() {
+export default function OrganisationsScreen({ navigation }) {
     const [organisations, setOrganisations] = useState([]);
     const [loadingList, setLoadingList] = useState(true);
     const [villages, setVillages] = useState([]);
@@ -97,7 +97,11 @@ export default function OrganisationsScreen() {
     };
 
     const renderOrganisation = ({ item }) => (
-        <View style={styles.card}>
+        <TouchableOpacity
+            style={styles.card}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('OrganisationDetail', { id: item.id })}
+        >
             <View style={[styles.cardIconBox, { backgroundColor: COLORS.organisationSurface }]}>
                 <MaterialCommunityIcons name="office-building" size={26} color={COLORS.organisation} />
             </View>
@@ -114,7 +118,8 @@ export default function OrganisationsScreen() {
                     </View>
                 )}
             </View>
-        </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={COLORS.border} />
+        </TouchableOpacity>
     );
 
     if (loadingList) return <LoadingScreen message="Chargement des organisations..." />;

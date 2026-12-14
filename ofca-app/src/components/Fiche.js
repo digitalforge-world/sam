@@ -95,17 +95,46 @@ export function OfflineNote({ visible }) {
     );
 }
 
-export function FicheHeader({ icon, color, surface, title, subtitle, children }) {
+export function FicheHeader({ icon, color, surface, title, subtitle, children, initiales, footer }) {
     return (
         <View style={styles.header}>
-            <View style={[styles.headerIcon, { backgroundColor: surface }]}>
-                <MaterialCommunityIcons name={icon} size={30} color={color} />
+            <View style={styles.headerRow}>
+                {initiales ? (
+                    <View style={[styles.headerAvatar, { backgroundColor: surface }]}>
+                        <Text style={[styles.headerAvatarText, { color }]}>{initiales}</Text>
+                    </View>
+                ) : (
+                    <View style={[styles.headerIcon, { backgroundColor: surface }]}>
+                        <MaterialCommunityIcons name={icon} size={30} color={color} />
+                    </View>
+                )}
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.headerTitle}>{title}</Text>
+                    {!!subtitle && <Text style={styles.headerSubtitle}>{subtitle}</Text>}
+                    {children}
+                </View>
             </View>
-            <View style={{ flex: 1 }}>
-                <Text style={styles.headerTitle}>{title}</Text>
-                {!!subtitle && <Text style={styles.headerSubtitle}>{subtitle}</Text>}
-                {children}
-            </View>
+            {footer}
+        </View>
+    );
+}
+
+/** Raccourcis sous l'en-tête d'une fiche (ex. Appeler, Identifier, Contrôler). */
+export function ActionsRapides({ actions }) {
+    return (
+        <View style={styles.actions}>
+            {actions.map((a) => (
+                <TouchableOpacity
+                    key={a.label}
+                    style={[styles.action, a.disabled && { opacity: 0.45 }]}
+                    onPress={a.onPress}
+                    disabled={a.disabled}
+                    activeOpacity={0.75}
+                >
+                    <MaterialCommunityIcons name={a.icone} size={22} color="#047857" />
+                    <Text style={styles.actionText}>{a.label}</Text>
+                </TouchableOpacity>
+            ))}
         </View>
     );
 }
@@ -174,9 +203,9 @@ export function Badge({ label, color, surface, icon }) {
 }
 
 export const STATUTS_IDENTIFICATION = {
-    REJETE: { label: 'Rejetée', color: '#DC2626', surface: '#FEF2F2', icon: 'alert-circle' },
-    EN_ATTENTE: { label: 'En attente', color: '#B45309', surface: '#FFFBEB', icon: 'clock-outline' },
-    APPROUVE: { label: 'Approuvée', color: '#15803D', surface: '#F0FDF4', icon: 'check-decagram' },
+    REJETE: { label: 'Rejetée', color: '#991B1B', surface: '#FEE2E2', icon: 'alert-circle' },
+    EN_ATTENTE: { label: 'En attente', color: '#92400E', surface: '#FEF3C7', icon: 'clock-outline' },
+    APPROUVE: { label: 'Approuvée', color: '#166534', surface: '#DCFCE7', icon: 'check-decagram' },
 };
 
 export function StatutBadge({ statut }) {
@@ -202,13 +231,19 @@ const styles = StyleSheet.create({
     offline: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', paddingHorizontal: 16, paddingVertical: 8 },
     offlineText: { flex: 1, fontSize: 12, color: '#92400E' },
 
-    header: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', padding: 16, marginBottom: 12, ...SHADOWS.small },
+    header: { backgroundColor: '#fff', padding: 16, margin: 12, borderRadius: 16, ...SHADOWS.small },
+    headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    headerAvatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+    headerAvatarText: { fontSize: 20, fontWeight: '700' },
+    actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
+    action: { flex: 1, height: 64, borderRadius: 12, backgroundColor: '#ECFDF5', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    actionText: { fontSize: 13, fontWeight: '700', color: '#065F46' },
     headerIcon: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     headerTitle: { fontSize: 19, fontWeight: '800', color: COLORS.textPrimary },
     headerSubtitle: { fontSize: 13, color: COLORS.textTertiary, marginTop: 2 },
 
     section: { backgroundColor: '#fff', marginHorizontal: 12, marginBottom: 12, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, ...SHADOWS.small },
-    sectionTitle: { fontSize: 12, fontWeight: '800', color: COLORS.textDisabled, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
+    sectionTitle: { fontSize: 12, fontWeight: '800', color: '#4B5563', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 },
 
     row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight, gap: 8 },
     rowIcon: { width: 20 },
@@ -224,7 +259,7 @@ const styles = StyleSheet.create({
     itemIcon: { width: 22 },
     itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary },
     itemSubtitle: { fontSize: 12, color: COLORS.textTertiary, marginTop: 1 },
-    emptyLine: { fontSize: 13, color: COLORS.textDisabled, paddingVertical: 8 },
+    emptyLine: { fontSize: 13, color: '#6B7280', paddingVertical: 8 },
 
     badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 },
     badgeText: { fontSize: 11, fontWeight: '800' },

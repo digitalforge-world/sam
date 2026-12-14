@@ -12,9 +12,14 @@ import apiClient from '../../api/client';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 import LoadingScreen from '../../components/LoadingScreen';
 import EmptyState from '../../components/EmptyState';
+import {
+    useEnTete, useMargeBas, BarreRecherche, BoutonAjout, Carte, Pastille, BandeauCache,
+} from '../../components/ListeUI';
 
 export default function OrganisationsScreen({ navigation }) {
     const [organisations, setOrganisations] = useState([]);
+    const [recherche, setRecherche] = useState('');
+    const margeBas = useMargeBas();
     const [loadingList, setLoadingList] = useState(true);
     const [villages, setVillages] = useState([]);
     const [zones, setZones] = useState([]);
@@ -26,6 +31,8 @@ export default function OrganisationsScreen({ navigation }) {
     const [selectedVillage, setSelectedVillage] = useState('');
     const [selectedZone, setSelectedZone] = useState('');
     const [submitting, setSubmitting] = useState(false);
+
+    useEnTete(navigation, 'Organisations paysannes', loadingList ? null : `${organisations.length} organisation${organisations.length > 1 ? 's' : ''}`);
 
     useFocusEffect(useCallback(() => { loadAll(); }, []));
 
@@ -97,76 +104,47 @@ export default function OrganisationsScreen({ navigation }) {
     };
 
     const renderOrganisation = ({ item }) => (
-        <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.7}
+        <Carte
+            icone="office-building-outline"
+            couleur={COLORS.organisationDark}
+            surface={COLORS.organisationSurface}
+            titre={item.nom}
+            lignes={[item.village?.nom ? `Village : ${item.village.nom}` : null]}
+            pastille={item.zone?.nom ? <Pastille label={item.zone.nom} /> : null}
             onPress={() => navigation.navigate('OrganisationDetail', { id: item.id })}
-        >
-            <View style={[styles.cardIconBox, { backgroundColor: COLORS.organisationSurface }]}>
-                <MaterialCommunityIcons name="office-building" size={26} color={COLORS.organisation} />
-            </View>
-            <View style={styles.cardBody}>
-                <Text style={styles.cardTitle}>{item.nom}</Text>
-                <View style={styles.metaRow}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={13} color={COLORS.textTertiary} />
-                    <Text style={styles.metaText}>{item.village?.nom || 'N/A'}</Text>
-                </View>
-                {item.zone && (
-                    <View style={styles.metaRow}>
-                        <MaterialCommunityIcons name="map-outline" size={13} color={COLORS.textTertiary} />
-                        <Text style={styles.metaText}>Zone: {item.zone.nom}</Text>
-                    </View>
-                )}
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={COLORS.border} />
-        </TouchableOpacity>
+        />
     );
+
+    const organisationsFiltrees = (() => {
+        const q = recherche.trim().toLowerCase();
+        if (!q) return organisations;
+        return organisations.filter((o) =>
+            [o.nom, o.village?.nom, o.zone?.nom].filter(Boolean).some((x) => String(x).toLowerCase().includes(q)));
+    })();
 
     if (loadingList) return <LoadingScreen message="Chargement des organisations..." />;
 
     return (
         <View style={styles.container}>
-
-            {/* ── Bandeaux offline ──────────────────────── */}
-            {isOffline && (
-                <View style={styles.offlineBanner}>
-                    <MaterialCommunityIcons name="wifi-off" size={16} color="#fff" />
-                    <Text style={styles.offlineBannerText}>Mode hors ligne — données en cache</Text>
-                </View>
-            )}
-            {fromCache && !isOffline && (
-                <View style={styles.cacheBanner}>
-                    <MaterialCommunityIcons name="database-clock" size={14} color="#fff" />
-                    <Text style={styles.cacheBannerText}>Données chargées depuis le cache local</Text>
-                </View>
-            )}
-
-            <View style={styles.subHeader}>
-                <Text style={styles.subHeaderCount}>{organisations.length} organisation(s)</Text>
-                <TouchableOpacity
-                    style={styles.addBtn}
-                    onPress={() => setModalVisible(true)}
-                    activeOpacity={0.8}
-                >
-                    <MaterialCommunityIcons name="plus" size={18} color="#fff" />
-                    <Text style={styles.addBtnText}>Nouvelle</Text>
-                </TouchableOpacity>
-            </View>
+            <BandeauCache visible={fromCache || isOffline} />
+            <BarreRecherche value={recherche} onChangeText={setRecherche} placeholder="Nom de l'organisation ou village" />
 
             <FlatList
-                data={organisations}
+                data={organisationsFiltrees}
                 keyExtractor={(item) => item.id.toString()}
                 renderItem={renderOrganisation}
-                contentContainerStyle={styles.list}
+                contentContainerStyle={[styles.list, { paddingBottom: margeBas }]}
+                keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 ListEmptyComponent={
                     <EmptyState
                         icon="🏢"
-                        title="Aucune organisation"
-                        subtitle="Enregistrez les coopératives et groupements ici."
+                        title={recherche ? 'Aucun résultat' : 'Aucune organisation'}
+                        subtitle={recherche ? 'Essayez un autre nom.' : 'Enregistrez les coopératives et groupements avec le bouton « Nouvelle organisation ».'}
                     />
                 }
             />
+            <BoutonAjout label="Nouvelle organisation" onPress={() => setModalVisible(true)} />
 
             {/* ══════════════════════════════════════════
                 Modal AJOUT ORGANISATION
@@ -284,7 +262,7 @@ const styles = StyleSheet.create({
     },
     addBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
 
-    list: { padding: SPACING.md, paddingBottom: 40 },
+    list: { paddingHorizontal: 16, paddingTop: 12, flexGrow: 1 },
     card: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: COLORS.white, padding: SPACING.lg,

@@ -36,6 +36,17 @@ export const COLORS = {
     signature: '#0d9488',    // Sarcelle
     signatureSurface: '#f0fdfa',
 
+    // Teintes foncées (icônes et textes sur les fonds clairs ci-dessus)
+    villageDark: '#6d28d9',
+    organisationDark: '#b45309',
+    producteurDark: '#047857',
+    identificationDark: '#1d4ed8',
+    controleDark: '#b91c1c',
+    exportationDark: '#0e7490',
+    creditDark: '#c2410c',
+    validationDark: '#4338ca',
+    signatureDark: '#0f766e',
+
     // Neutres
     white: '#ffffff',
     background: '#f3f4f6',
@@ -46,7 +57,7 @@ export const COLORS = {
     // Textes
     textPrimary: '#111827',
     textSecondary: '#374151',
-    textTertiary: '#6b7280',
+    textTertiary: '#4b5563',  // 6,9:1 sur le fond gris (lisible au soleil)
     textDisabled: '#9ca3af',
     textOnPrimary: '#ffffff',
 
@@ -123,95 +134,37 @@ export const SHADOWS = {
     }),
 };
 
-export const MENU_ITEMS = [
+// ── Accueil : modules regroupés par usage ────────────────────
+// Icônes en teinte foncée (*Dark) : contraste ≥ 4,5:1 sur leur fond, lisible au soleil.
+const tuile = (title, route, icon, key, params) => ({
+    title, route, params, icon,
+    color: COLORS[`${key}Dark`],
+    surface: COLORS[`${key}Surface`],
+});
+
+export const MENU_GROUPS = [
     {
-        title: 'Villages',
-        route: 'Villages',
-        icon: 'map-marker-multiple',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.village,
-        surface: COLORS.villageSurface,
-        description: 'Gérer les villages',
+        title: 'Terrain',
+        items: [
+            tuile('Identifications', 'MesIdentifications', 'map-search', 'identification', { statut: '' }),
+            tuile('Contrôles', 'Controles', 'clipboard-check', 'controle'),
+            tuile('Validations', 'MesIdentifications', 'clipboard-text-clock', 'validation', { statut: 'REJETE' }),
+        ],
     },
     {
-        title: 'Organisations',
-        route: 'Organisations',
-        icon: 'office-building',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.organisation,
-        surface: COLORS.organisationSurface,
-        description: 'Orgs. paysannes',
+        title: 'Référentiel',
+        items: [
+            tuile('Villages', 'Villages', 'map-marker-multiple', 'village'),
+            tuile('Organisations', 'Organisations', 'office-building', 'organisation'),
+            tuile('Producteurs', 'Producteurs', 'account-group', 'producteur'),
+        ],
     },
     {
-        title: 'Producteurs',
-        route: 'Producteurs',
-        icon: 'account-group',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.producteur,
-        surface: COLORS.producteurSurface,
-        description: 'Membres enregistrés',
-    },
-    {
-        title: 'Identifications',
-        route: 'Identifications',
-        icon: 'map-search',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.identification,
-        surface: COLORS.identificationSurface,
-        description: 'Parcelles GPS',
-    },
-    {
-        title: 'Validations',
-        route: 'MesIdentifications',
-        icon: 'clipboard-text-clock',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.validation,
-        surface: COLORS.validationSurface,
-        description: 'Suivi et corrections',
-    },
-    {
-        title: 'Contrôles',
-        route: 'Controles',
-        icon: 'clipboard-check',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.controle,
-        surface: COLORS.controleSurface,
-        description: 'Contrôles internes',
-    },
-    {
-        title: 'Exportations',
-        route: 'Exportations',
-        icon: 'ship-wheel',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.exportation,
-        surface: COLORS.exportationSurface,
-        description: 'Suivi des exports',
-    },
-    {
-        title: 'Crédits',
-        route: 'Credits',
-        icon: 'cash-multiple',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.credit,
-        surface: COLORS.creditSurface,
-        description: 'Demandes de crédit',
-    },
-    {
-        title: 'Signature',
-        route: 'MaSignature',
-        icon: 'draw',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.signature,
-        surface: COLORS.signatureSurface,
-        description: 'Signer / modifier',
-    },
-    {
-        title: 'Mon Profil',
-        route: 'Profile',
-        icon: 'account-circle',
-        iconFamily: 'MaterialCommunityIcons',
-        color: COLORS.profile,
-        surface: COLORS.profileSurface,
-        description: 'Mon compte',
+        title: 'Autres',
+        items: [
+            tuile('Exportations', 'Exportations', 'ship-wheel', 'exportation'),
+            tuile('Crédits', 'Credits', 'cash-multiple', 'credit'),
+            tuile('Signature', 'MaSignature', 'draw', 'signature'),
+        ],
     },
 ];

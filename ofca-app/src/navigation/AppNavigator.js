@@ -136,8 +136,8 @@ export default function AppNavigator() {
                         <Stack.Screen name="Credits" component={CreditsScreen} options={{ title: 'Demandes de Crédit' }} />
                         <Stack.Screen name="Controles" component={ControlesListScreen} options={{ title: 'Contrôles internes' }} />
                         <Stack.Screen name="NouveauControle" component={ControlesScreen} options={{ title: 'Nouveau contrôle interne' }} />
-                        <Stack.Screen name="Identifications" component={IdentificationsScreen} options={{ title: 'Identifications GPS' }} />
-                        <Stack.Screen name="MesIdentifications" component={MesIdentificationsScreen} options={{ title: 'Mes identifications' }} />
+                        <Stack.Screen name="Identifications" component={IdentificationsScreen} options={{ title: 'Nouvelle identification' }} />
+                        <Stack.Screen name="MesIdentifications" component={MesIdentificationsScreen} options={{ title: 'Identifications' }} />
                         <Stack.Screen name="Profile" component={ProfileScreen} initialParams={{ setUserToken }} options={{ title: 'Mon Profil' }} />
 
                         {/* ── Fiches de consultation ── */}

@@ -1,346 +1,225 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    ScrollView,
-    Animated,
-    Dimensions,
-} from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
+import NetInfo from '@react-native-community/netinfo';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import apiClient from '../../api/client';
-import { COLORS, SHADOWS, SPACING, RADIUS, MENU_ITEMS } from '../../theme';
+import apiClient, { getQueue } from '../../api/client';
+import { MENU_GROUPS } from '../../theme';
+import { UI } from '../../components/ListeUI';
 
-const { width } = Dimensions.get('window');
+const ombre = {
+    elevation: 1, shadowColor: '#111827', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 },
+};
+
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 export default function DashboardScreen({ navigation, route }) {
     const insets = useSafeAreaInsets();
     const { setUserToken } = route.params;
     const [userInfo, setUserInfo] = useState(null);
-    const [aCorriger, setACorriger] = useState(0);
-    const fadeAnims = useRef(MENU_ITEMS.map(() => new Animated.Value(0))).current;
-    const slideAnims = useRef(MENU_ITEMS.map(() => new Animated.Value(20))).current;
+    const [counts, setCounts] = useState({ REJETE: 0, EN_ATTENTE: 0 });
+    const [enLigne, setEnLigne] = useState(true);
+    const [enFile, setEnFile] = useState(0);
 
-    useFocusEffect(
-        React.useCallback(() => {
-            loadUser();
-            animateCards();
-            loadValidations();
-        }, [])
-    );
+    useEffect(() => NetInfo.addEventListener((s) => setEnLigne(!!s.isConnected)), []);
 
-    // Identifications rejetées par l'admin, à corriger par le contrôleur
-    const loadValidations = async () => {
-        try {
-            const res = await apiClient.get('/identifications', { params: { per_page: 1 } });
-            setACorriger(res.data?.counts?.REJETE ?? 0);
-        } catch (_) { /* hors ligne sans cache : on garde la dernière valeur */ }
-    };
+    const chargerFile = useCallback(async () => {
+        const q = await getQueue().catch(() => []);
+        setEnFile(q.length);
+    }, []);
 
-    const loadUser = async () => {
-        try {
-            const stored = await SecureStore.getItemAsync('userInfo');
-            if (stored) setUserInfo(JSON.parse(stored));
-        } catch (_) {}
-    };
+    useFocusEffect(useCallback(() => {
+        SecureStore.getItemAsync('userInfo')
+            .then((raw) => raw && setUserInfo(JSON.parse(raw)))
+            .catch(() => {});
+        // Compteurs « À faire » : identifications rejetées et en attente
+        apiClient.get('/identifications', { params: { per_page: 1 } })
+            .then((res) => res.data?.counts && setCounts(res.data.counts))
+            .catch(() => { /* hors ligne sans cache : on garde la dernière valeur */ });
+        chargerFile();
+        const t = setInterval(chargerFile, 5000);
+        return () => clearInterval(t);
+    }, [chargerFile]));
 
-    const animateCards = () => {
-        fadeAnims.forEach(a => a.setValue(0));
-        slideAnims.forEach(a => a.setValue(20));
-        const animations = MENU_ITEMS.map((_, i) =>
-            Animated.parallel([
-                Animated.timing(fadeAnims[i], {
-                    toValue: 1,
-                    duration: 350,
-                    delay: i * 60,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(slideAnims[i], {
-                    toValue: 0,
-                    duration: 350,
-                    delay: i * 60,
-                    useNativeDriver: true,
-                }),
-            ])
-        );
-        Animated.stagger(60, animations).start();
-    };
-
-    const getGreeting = () => {
-        const h = new Date().getHours();
-        if (h < 12) return 'Bonjour';
-        if (h < 18) return 'Bon après-midi';
-        return 'Bonsoir';
-    };
-
-    const firstName = userInfo?.name?.split(' ')[0] || 'Contrôleur';
+    const h = new Date().getHours();
+    const salutation = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+    const prenom = userInfo?.name?.split(' ')[0] || 'Contrôleur';
+    const ouvrirProfil = () => navigation.navigate('Profile', { setUserToken });
+    const aFaire = (counts.REJETE ?? 0) + (counts.EN_ATTENTE ?? 0) > 0;
 
     return (
-        <View style={styles.root}>
-            {/* Header */}
-            <View style={[styles.header, { paddingTop: Math.max(insets.top, SPACING.lg) }]}>
-                <View style={styles.headerLeft}>
-                    <Text style={styles.greeting}>{getGreeting()},</Text>
-                    <Text style={styles.userName}>{firstName} 👋</Text>
+        <ScrollView
+            style={styles.root}
+            contentContainerStyle={[styles.contenu, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}
+            showsVerticalScrollIndicator={false}
+        >
+            {/* ── En-tête ── */}
+            <View style={styles.entete}>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.salutation}>{salutation},</Text>
+                    <Text style={styles.nom} numberOfLines={1}>{prenom}</Text>
                 </View>
                 <TouchableOpacity
-                    style={styles.profileBtn}
-                    onPress={() => navigation.navigate('Profile', { setUserToken })}
+                    style={styles.avatar}
+                    onPress={ouvrirProfil}
+                    accessibilityLabel="Mon profil, mot de passe et signature"
                 >
-                    <MaterialCommunityIcons name="account-circle-outline" size={38} color={COLORS.primary} />
+                    <Text style={styles.avatarTexte}>{prenom[0]?.toUpperCase()}</Text>
                 </TouchableOpacity>
             </View>
 
-            {/* Bannière OFCA */}
-            <View style={styles.banner}>
-                <View style={styles.bannerContent}>
-                    <MaterialCommunityIcons name="leaf" size={22} color="#fff" style={{ marginBottom: 4 }} />
-                    <Text style={styles.bannerTitle}>OFCA Contrôleur</Text>
-                    <Text style={styles.bannerSub}>Système de gestion terrain agricole</Text>
+            {/* ── État de la connexion et des envois ── */}
+            {enLigne ? (
+                <View style={[styles.etat, ombre]}>
+                    <View style={[styles.point, { backgroundColor: '#16A34A' }]} />
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.etatTitre}>En ligne</Text>
+                        <Text style={styles.etatTexte}>
+                            {enFile > 0 ? `${pluriel(enFile, 'opération')} à envoyer` : 'Tout est envoyé au serveur'}
+                        </Text>
+                    </View>
+                    {enFile > 0 && (
+                        <TouchableOpacity style={styles.envoyer} onPress={() => navigation.navigate('Sync')}>
+                            <MaterialCommunityIcons name="cloud-upload-outline" size={18} color="#fff" />
+                            <Text style={styles.envoyerTexte}>Envoyer</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
-                <View style={styles.bannerDecor1} />
-                <View style={styles.bannerDecor2} />
+            ) : (
+                <View style={[styles.etat, styles.etatHorsLigne]}>
+                    <View style={[styles.point, { backgroundColor: '#C2410C' }]} />
+                    <View style={{ flex: 1 }}>
+                        <Text style={[styles.etatTitre, { color: '#9A3412' }]}>Hors ligne</Text>
+                        <Text style={[styles.etatTexte, { color: '#7C2D12' }]}>
+                            {enFile > 0
+                                ? `${pluriel(enFile, 'opération')} gardée${enFile > 1 ? 's' : ''} sur le téléphone, à envoyer dès le retour du réseau`
+                                : 'Vos saisies seront gardées sur le téléphone'}
+                        </Text>
+                    </View>
+                </View>
+            )}
+
+            {/* ── À faire ── */}
+            {aFaire && (
+                <View style={styles.groupe}>
+                    <Text style={styles.groupeTitre}>À faire</Text>
+                    {counts.REJETE > 0 && (
+                        <TouchableOpacity
+                            style={[styles.tache, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
+                            onPress={() => navigation.navigate('MesIdentifications', { statut: 'REJETE' })}
+                        >
+                            <View style={[styles.tacheIcone, { backgroundColor: '#DC2626' }]}>
+                                <MaterialCommunityIcons name="exclamation-thick" size={20} color="#fff" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={[styles.tacheTitre, { color: '#991B1B' }]}>
+                                    {pluriel(counts.REJETE, 'identification')} rejetée{counts.REJETE > 1 ? 's' : ''}
+                                </Text>
+                                <Text style={[styles.tacheTexte, { color: '#7F1D1D' }]}>Lire le motif, corriger et renvoyer</Text>
+                            </View>
+                            <MaterialCommunityIcons name="chevron-right" size={22} color="#991B1B" />
+                        </TouchableOpacity>
+                    )}
+                    {counts.EN_ATTENTE > 0 && (
+                        <TouchableOpacity
+                            style={[styles.tache, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
+                            onPress={() => navigation.navigate('MesIdentifications', { statut: 'EN_ATTENTE' })}
+                        >
+                            <View style={[styles.tacheIcone, { backgroundColor: '#B45309' }]}>
+                                <MaterialCommunityIcons name="clock-outline" size={20} color="#fff" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={[styles.tacheTitre, { color: '#92400E' }]}>{counts.EN_ATTENTE} en attente de validation</Text>
+                                <Text style={[styles.tacheTexte, { color: '#78350F' }]}>Envoyées, pas encore vérifiées</Text>
+                            </View>
+                            <MaterialCommunityIcons name="chevron-right" size={22} color="#92400E" />
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )}
+
+            {/* ── Actions du quotidien ── */}
+            <View style={styles.actions}>
+                <TouchableOpacity style={[styles.action, { backgroundColor: UI.vert }]} onPress={() => navigation.navigate('Identifications')}>
+                    <View style={[styles.actionIcone, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+                        <MaterialCommunityIcons name="plus" size={22} color="#fff" />
+                    </View>
+                    <Text style={[styles.actionTexte, { color: '#fff' }]}>Nouvelle identification</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.action, styles.actionSecondaire]} onPress={() => navigation.navigate('NouveauControle')}>
+                    <View style={[styles.actionIcone, { backgroundColor: UI.vertClair }]}>
+                        <MaterialCommunityIcons name="plus" size={22} color={UI.vert} />
+                    </View>
+                    <Text style={[styles.actionTexte, { color: UI.vertFonce }]}>Nouveau contrôle</Text>
+                </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                {aCorriger > 0 && (
-                    <TouchableOpacity
-                        style={styles.alertCard}
-                        activeOpacity={0.8}
-                        onPress={() => navigation.navigate('MesIdentifications', { statut: 'REJETE' })}
-                    >
-                        <View style={styles.alertIcon}>
-                            <MaterialCommunityIcons name="alert-circle" size={24} color="#fff" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.alertTitle}>
-                                {aCorriger} identification{aCorriger > 1 ? 's' : ''} rejetée{aCorriger > 1 ? 's' : ''}
-                            </Text>
-                            <Text style={styles.alertText}>Touchez pour voir le motif et corriger</Text>
-                        </View>
-                        <MaterialCommunityIcons name="chevron-right" size={22} color="#DC2626" />
-                    </TouchableOpacity>
-                )}
-
-                <Text style={styles.sectionTitle}>Modules</Text>
-
-                {/* Grille 2 colonnes */}
-                <View style={styles.grid}>
-                    {MENU_ITEMS.map((item, index) => (
-                        <Animated.View
-                            key={item.route}
-                            style={[
-                                styles.cardWrapper,
-                                {
-                                    opacity: fadeAnims[index],
-                                    transform: [{ translateY: slideAnims[index] }],
-                                },
-                            ]}
-                        >
+            {/* ── Modules regroupés ── */}
+            {MENU_GROUPS.map((g) => (
+                <View key={g.title} style={styles.groupe}>
+                    <Text style={styles.groupeTitre}>{g.title}</Text>
+                    <View style={styles.grille}>
+                        {g.items.map((m) => (
                             <TouchableOpacity
-                                style={[styles.card, { backgroundColor: item.surface }]}
-                                onPress={() => navigation.navigate(item.route, { setUserToken })}
+                                key={m.title}
+                                style={[styles.tuile, ombre]}
                                 activeOpacity={0.75}
+                                onPress={() => navigation.navigate(m.route, m.params)}
                             >
-                                <View style={[styles.iconCircle, { backgroundColor: item.color }]}>
-                                    <MaterialCommunityIcons
-                                        name={item.icon}
-                                        size={26}
-                                        color="#fff"
-                                    />
-                                    {item.route === 'MesIdentifications' && aCorriger > 0 && (
-                                        <View style={styles.cardBadge}>
-                                            <Text style={styles.cardBadgeText}>{aCorriger > 99 ? '99+' : aCorriger}</Text>
-                                        </View>
-                                    )}
+                                <View style={[styles.tuileIcone, { backgroundColor: m.surface }]}>
+                                    <MaterialCommunityIcons name={m.icon} size={22} color={m.color} />
                                 </View>
-                                <Text style={[styles.cardTitle, { color: item.color }]}>{item.title}</Text>
-                                <Text style={styles.cardDesc}>{item.description}</Text>
-                                <View style={styles.cardArrow}>
-                                    <MaterialCommunityIcons name="chevron-right" size={16} color={item.color} />
-                                </View>
+                                <Text style={styles.tuileTexte} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                                    {m.title}
+                                </Text>
                             </TouchableOpacity>
-                        </Animated.View>
-                    ))}
+                        ))}
+                    </View>
                 </View>
-            </ScrollView>
-        </View>
+            ))}
+        </ScrollView>
     );
 }
 
-const CARD_WIDTH = (width - SPACING.lg * 2 - SPACING.md) / 2;
-
 const styles = StyleSheet.create({
-    root: {
-        flex: 1,
-        backgroundColor: COLORS.background,
+    root: { flex: 1, backgroundColor: UI.fond },
+    contenu: { paddingHorizontal: 16, gap: 14 },
+
+    entete: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    salutation: { fontSize: 14, color: UI.texte2 },
+    nom: { fontSize: 24, fontWeight: '900', color: UI.texte },
+    avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: UI.vert, alignItems: 'center', justifyContent: 'center' },
+    avatarTexte: { color: '#fff', fontSize: 18, fontWeight: '700' },
+
+    etat: {
+        flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff',
+        borderRadius: 14, paddingVertical: 10, paddingLeft: 14, paddingRight: 10, minHeight: 64,
     },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: SPACING.lg,
-        paddingBottom: SPACING.md,
-        backgroundColor: COLORS.white,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f3f4f6',
-    },
-    headerLeft: {},
-    greeting: {
-        fontSize: 13,
-        color: COLORS.textTertiary,
-        fontWeight: '500',
-    },
-    userName: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: COLORS.textPrimary,
-        letterSpacing: -0.3,
-    },
-    profileBtn: {
-        padding: 4,
-    },
-    banner: {
-        backgroundColor: COLORS.primary,
-        marginHorizontal: SPACING.lg,
-        marginTop: SPACING.lg,
-        borderRadius: RADIUS.xl,
-        padding: SPACING.xl,
-        overflow: 'hidden',
-        ...SHADOWS.colored(COLORS.primary),
-    },
-    bannerContent: {
-        zIndex: 2,
-    },
-    bannerTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#fff',
-        letterSpacing: -0.3,
-    },
-    bannerSub: {
-        fontSize: 13,
-        color: 'rgba(255,255,255,0.8)',
-        marginTop: 2,
-    },
-    bannerDecor1: {
-        position: 'absolute',
-        right: -20,
-        top: -20,
-        width: 100,
-        height: 100,
-        borderRadius: 50,
-        backgroundColor: 'rgba(255,255,255,0.12)',
-    },
-    bannerDecor2: {
-        position: 'absolute',
-        right: 40,
-        bottom: -30,
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: 'rgba(255,255,255,0.08)',
-    },
-    scrollContent: {
-        padding: SPACING.lg,
-        paddingBottom: 40,
-    },
-    sectionTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: COLORS.textTertiary,
-        marginBottom: SPACING.md,
-        textTransform: 'uppercase',
-        letterSpacing: 0.8,
-    },
-    grid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: SPACING.md,
-    },
-    cardWrapper: {
-        width: CARD_WIDTH,
-    },
-    card: {
-        borderRadius: RADIUS.xl,
-        padding: SPACING.lg,
-        minHeight: 130,
-        ...SHADOWS.small,
-        position: 'relative',
-    },
-    iconCircle: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: SPACING.sm,
-    },
-    cardTitle: {
-        fontSize: 14,
-        fontWeight: '800',
-        marginBottom: 2,
-    },
-    cardDesc: {
-        fontSize: 11,
-        color: COLORS.textTertiary,
-        lineHeight: 14,
-    },
-    cardArrow: {
-        position: 'absolute',
-        bottom: SPACING.md,
-        right: SPACING.md,
-    },
-    cardBadge: {
-        position: 'absolute',
-        top: -4,
-        right: -6,
-        minWidth: 20,
-        height: 20,
-        borderRadius: 10,
-        paddingHorizontal: 5,
-        backgroundColor: '#DC2626',
-        borderWidth: 2,
-        borderColor: '#fff',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    cardBadgeText: {
-        color: '#fff',
-        fontSize: 10,
-        fontWeight: '900',
-    },
-    alertCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: SPACING.md,
-        backgroundColor: '#FEF2F2',
-        borderWidth: 1,
-        borderColor: '#FECACA',
-        borderRadius: RADIUS.xl,
-        padding: SPACING.lg,
-        marginBottom: SPACING.lg,
-    },
-    alertIcon: {
-        width: 42,
-        height: 42,
-        borderRadius: 21,
-        backgroundColor: '#DC2626',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    alertTitle: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#991B1B',
-    },
-    alertText: {
-        fontSize: 12,
-        color: '#B91C1C',
-        marginTop: 2,
-    },
+    etatHorsLigne: { backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FED7AA', paddingRight: 14 },
+    point: { width: 10, height: 10, borderRadius: 5 },
+    etatTitre: { fontSize: 15, fontWeight: '700', color: UI.texte },
+    etatTexte: { fontSize: 13, color: UI.texte2, marginTop: 2 },
+    envoyer: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: UI.vert },
+    envoyerTexte: { color: '#fff', fontSize: 14, fontWeight: '700' },
+
+    groupe: { gap: 8 },
+    groupeTitre: { fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: UI.texte2 },
+
+    tache: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1 },
+    tacheIcone: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+    tacheTitre: { fontSize: 15, fontWeight: '700' },
+    tacheTexte: { fontSize: 13, marginTop: 2 },
+
+    actions: { flexDirection: 'row', gap: 10 },
+    action: { flex: 1, minHeight: 96, padding: 14, borderRadius: 16, gap: 10 },
+    actionSecondaire: { backgroundColor: '#fff', borderWidth: 2, borderColor: UI.vert, padding: 12 },
+    actionIcone: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    actionTexte: { fontSize: 15, fontWeight: '700', lineHeight: 19 },
+
+    grille: { flexDirection: 'row', gap: 10 },
+    tuile: { flex: 1, height: 80, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
+    tuileIcone: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    tuileTexte: { fontSize: 13, fontWeight: '500', color: UI.texte },
 });

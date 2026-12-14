@@ -89,9 +89,10 @@ export default function IdentificationsScreen({ navigation, route }) {
     const [cultures, setCultures] = useState([]);
     const [loadingData, setLoadingData] = useState(true);
 
-    const [selectedVillage, setSelectedVillage] = useState('');
-    const [selectedOrganisation, setSelectedOrganisation] = useState('');
-    const [selectedProducteur, setSelectedProducteur] = useState('');
+    // Pré-remplissage depuis la fiche producteur (bouton « Identifier »)
+    const [selectedVillage, setSelectedVillage] = useState(route?.params?.villageId != null ? String(route.params.villageId) : '');
+    const [selectedOrganisation, setSelectedOrganisation] = useState(route?.params?.organisationId != null ? String(route.params.organisationId) : '');
+    const [selectedProducteur, setSelectedProducteur] = useState(route?.params?.producteurId != null ? String(route.params.producteurId) : '');
     const [selectedCulture, setSelectedCulture] = useState('');
     const [statutProducteur, setStatutProducteur] = useState('');
     const [nomParcelle, setNomParcelle] = useState('');

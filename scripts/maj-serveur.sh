@@ -176,6 +176,6 @@ php artisan config:cache
 php artisan route:cache
 
 echo "== 3. Copie publique laissée par le déploiement automatique"
-outil proteger
+echo "   étape désactivée : elle bloquait aussi les autres sites (voir annuler-blocage.php)"
 
 echo "== Terminé. Envoyez tout ce résultat à Claude."

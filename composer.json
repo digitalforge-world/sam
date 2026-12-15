@@ -82,7 +82,14 @@
     },
     "extra": {
         "laravel": {
-            "dont-discover": []
+            "dont-discover": [
+                "barryvdh/laravel-debugbar",
+                "laravel/pail",
+                "laravel/sail",
+                "laravel/sentinel",
+                "laravel/telescope",
+                "nunomaduro/collision"
+            ]
         }
     },
     "config": {

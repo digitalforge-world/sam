@@ -100,7 +100,11 @@ class IdentificationController extends Controller
 
     public function show(Identification $identification)
     {
-        $identification->load(['producteur', 'controleur', 'validateur', 'validations.user']);
+        $identification->load([
+            'producteur' => fn ($q) => $q->withoutGlobalScopes(),
+            'controleur', 'validateur', 'validations.user',
+            'culture', 'villageRef', 'organisationRef' => fn ($q) => $q->withoutGlobalScopes(),
+        ]);
         return view('identifications.show', compact('identification'));
     }
 

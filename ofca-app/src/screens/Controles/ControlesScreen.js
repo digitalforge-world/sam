@@ -15,7 +15,7 @@ import {
     QUESTIONS_PART_1, QUESTIONS_PART_2, PRESET_ACTIONS_PART_2, PRESET_RESPONSABLES_PART_2, PRESET_COMMENTS_PART_1,
 } from './questionnaire';
 
-export default function ControlesScreen({ navigation }) {
+export default function ControlesScreen({ navigation, route }) {
 
     // Listes
     const [villages, setVillages] = useState([]);
@@ -26,9 +26,10 @@ export default function ControlesScreen({ navigation }) {
     const [loadingData, setLoadingData] = useState(true);
 
     // Champs formulaire
-    const [selectedVillage, setSelectedVillage] = useState('');
-    const [selectedOrganisation, setSelectedOrganisation] = useState('');
-    const [selectedProducteur, setSelectedProducteur] = useState('');
+    // Pré-remplissage depuis la fiche producteur (bouton « Contrôler »)
+    const [selectedVillage, setSelectedVillage] = useState(route?.params?.villageId != null ? String(route.params.villageId) : '');
+    const [selectedOrganisation, setSelectedOrganisation] = useState(route?.params?.organisationId != null ? String(route.params.organisationId) : '');
+    const [selectedProducteur, setSelectedProducteur] = useState(route?.params?.producteurId != null ? String(route.params.producteurId) : '');
     const [selectedParcelle, setSelectedParcelle] = useState('');
     const [selectedCulture, setSelectedCulture] = useState('');
     const [superficieBio, setSuperficieBio] = useState('');

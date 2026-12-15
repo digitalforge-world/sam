@@ -2,9 +2,10 @@ import React from 'react';
 import { ScrollView, View, Linking } from 'react-native';
 import { COLORS } from '../../theme';
 import {
-    useFiche, FicheState, OfflineNote, FicheHeader, Section, Row, ListItem, EmptyLine,
+    useFiche, FicheState, OfflineNote, FicheHeader, ActionsRapides, Section, Row, ListItem, EmptyLine,
     StatutBadge, fullName, formatDate, formatHa,
 } from '../../components/Fiche';
+import { initialesDe } from '../../components/ListeUI';
 
 const SEXES = { M: 'Homme', F: 'Femme' };
 const CARTES = { CNI: "Carte d'identité", PASSEPORT: 'Passeport', ELECTEUR: "Carte d'électeur", PERMIS: 'Permis de conduire' };
@@ -17,6 +18,12 @@ export default function ProducteurDetailScreen({ route, navigation }) {
     const state = <FicheState loading={loading && !p} error={!p && error} onRetry={reload} color={COLORS.producteur} />;
     if (!p) return state;
 
+    // Pré-remplit le producteur (et son village / organisation) dans le formulaire ouvert
+    const preselection = {
+        producteurId: p.id,
+        villageId: p.village_id ?? p.village?.id,
+        organisationId: p.organisation_paysanne_id ?? p.organisation?.id,
+    };
     const parcelles = p.parcelles ?? [];
     const identifications = p.identifications ?? [];
     const controles = p.controles ?? [];
@@ -25,9 +32,27 @@ export default function ProducteurDetailScreen({ route, navigation }) {
         <ScrollView style={{ flex: 1, backgroundColor: COLORS.background }}>
             <OfflineNote visible={fromCache} />
             <FicheHeader
-                icon="account" color={COLORS.producteur} surface={COLORS.producteurSurface}
+                initiales={initialesDe(p.nom, p.prenom)} color="#065F46" surface={COLORS.producteurSurface}
                 title={fullName(p)}
-                subtitle={[p.code, p.est_actif === false ? 'Inactif' : null].filter(Boolean).join(' · ')}
+                subtitle={[p.code, p.est_actif === false ? 'Producteur inactif' : 'Producteur actif'].filter(Boolean).join(' · ')}
+                footer={(
+                    <ActionsRapides
+                        actions={[
+                            {
+                                icone: 'phone-outline', label: 'Appeler', disabled: !p.telephone,
+                                onPress: () => Linking.openURL(`tel:${p.telephone}`),
+                            },
+                            {
+                                icone: 'map-outline', label: 'Identifier',
+                                onPress: () => navigation.navigate('Identifications', preselection),
+                            },
+                            {
+                                icone: 'clipboard-check-outline', label: 'Contrôler',
+                                onPress: () => navigation.navigate('NouveauControle', preselection),
+                            },
+                        ]}
+                    />
+                )}
             />
 
             <Section title="Identité">

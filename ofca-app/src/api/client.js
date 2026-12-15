@@ -39,6 +39,24 @@ apiClient.interceptors.response.use(
     }
 );
 
+// ── Message d'erreur lisible (français) ──────────────────────
+/**
+ * Traduit une erreur axios en message compréhensible pour le contrôleur.
+ * Distingue notamment « serveur pas encore à jour » (route absente) d'un refus d'accès.
+ */
+export function messageErreur(err, defaut = 'Une erreur est survenue.') {
+    const res = err?.response;
+    if (!res) return 'Connexion impossible au serveur. Vérifiez votre connexion internet.';
+    const msg = typeof res.data?.message === 'string' ? res.data.message : '';
+    if (res.status === 405 || (res.status === 404 && /route .* could not be found/i.test(msg))) {
+        return "Cette fonction n'est pas encore disponible sur le serveur. Réessayez après sa mise à jour.";
+    }
+    if (res.status === 403) return msg && !/^This action|^Unauthorized/i.test(msg) ? msg : 'Accès refusé.';
+    if (res.status === 404) return 'Élément introuvable : il a peut-être été supprimé.';
+    if (res.status >= 500) return 'Erreur du serveur. Réessayez dans quelques instants.';
+    return msg || defaut;
+}
+
 // ─────────────────────────────────────────────────────────────
 // STORAGE KEYS
 // ─────────────────────────────────────────────────────────────

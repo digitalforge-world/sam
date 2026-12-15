@@ -1,12 +1,12 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, FlatList, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import apiClient from '../../api/client';
-import { COLORS, SPACING, RADIUS } from '../../theme';
+import { COLORS } from '../../theme';
 import LoadingScreen from '../../components/LoadingScreen';
 import EmptyState from '../../components/EmptyState';
-import { OfflineNote, formatDate, fullName } from '../../components/Fiche';
+import { formatDate, fullName } from '../../components/Fiche';
+import { useEnTete, useMargeBas, BoutonAjout, Carte, BandeauCache, UI } from '../../components/ListeUI';
 
 export default function ControlesListScreen({ navigation }) {
     const [items, setItems] = useState([]);
@@ -19,6 +19,9 @@ export default function ControlesListScreen({ navigation }) {
     const [fromCache, setFromCache] = useState(false);
     const [erreur, setErreur] = useState(null);
     const requestId = useRef(0);
+    const margeBas = useMargeBas();
+
+    useEnTete(navigation, 'Contrôles internes', loading ? null : `${total} contrôle${total > 1 ? 's' : ''}`);
 
     const charger = useCallback(async (numeroPage = 1) => {
         const rid = ++requestId.current;
@@ -54,79 +57,45 @@ export default function ControlesListScreen({ navigation }) {
     if (loading) return <LoadingScreen message="Chargement des contrôles..." />;
 
     const renderItem = ({ item }) => (
-        <TouchableOpacity
-            style={styles.card}
-            activeOpacity={0.7}
+        <Carte
+            icone="clipboard-check-outline"
+            couleur={COLORS.controleDark}
+            surface={COLORS.controleSurface}
+            titre={fullName(item.producteur) ?? 'Producteur'}
+            lignes={[
+                [item.culture?.nom, item.parcelle ? `Parcelle n°${item.parcelle.indice ?? item.parcelle.id}` : null].filter(Boolean).join(' · '),
+                `${formatDate(item.created_at) ?? ''} · ${item.numero}`,
+            ]}
             onPress={() => navigation.navigate('ControleDetail', { id: item.id })}
-        >
-            <View style={styles.icon}>
-                <MaterialCommunityIcons name="clipboard-check" size={22} color={COLORS.controle} />
-            </View>
-            <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{fullName(item.producteur) ?? 'Producteur'}</Text>
-                <Text style={styles.cardSub} numberOfLines={1}>
-                    {[item.culture?.nom, item.parcelle ? `Parcelle n°${item.parcelle.indice ?? item.parcelle.id}` : null].filter(Boolean).join(' · ')}
-                </Text>
-                <Text style={styles.cardMeta}>{item.numero} · {formatDate(item.created_at)}</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={COLORS.border} />
-        </TouchableOpacity>
+        />
     );
 
     return (
         <View style={styles.container}>
-            <OfflineNote visible={fromCache} />
-            <View style={styles.subHeader}>
-                <Text style={styles.subHeaderCount}>{total} contrôle(s)</Text>
-                <TouchableOpacity style={styles.addButton} onPress={() => navigation.navigate('NouveauControle')} activeOpacity={0.8}>
-                    <MaterialCommunityIcons name="plus" size={18} color="#fff" />
-                    <Text style={styles.addButtonText}>Nouveau</Text>
-                </TouchableOpacity>
-            </View>
-
+            <BandeauCache visible={fromCache} />
             <FlatList
                 data={items}
                 keyExtractor={(item) => String(item.id)}
                 renderItem={renderItem}
-                contentContainerStyle={styles.list}
+                contentContainerStyle={[styles.list, { paddingBottom: margeBas }]}
                 onEndReached={suite}
                 onEndReachedThreshold={0.4}
-                ListFooterComponent={loadingMore ? <ActivityIndicator style={{ margin: 16 }} color={COLORS.controle} /> : null}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); charger(1); }} colors={[COLORS.controle]} />}
+                ListFooterComponent={loadingMore ? <ActivityIndicator style={{ margin: 16 }} color={UI.vert} /> : null}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); charger(1); }} colors={[UI.vert]} />}
                 ListEmptyComponent={
                     <EmptyState
                         icon="📋"
                         title={erreur ? 'Chargement impossible' : 'Aucun contrôle'}
-                        subtitle={erreur ?? 'Réalisez votre premier contrôle interne avec le bouton « Nouveau ».'}
+                        subtitle={erreur ?? 'Réalisez votre premier contrôle interne avec le bouton « Nouveau contrôle ».'}
                     />
                 }
             />
+            <BoutonAjout label="Nouveau contrôle" onPress={() => navigation.navigate('NouveauControle')} />
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: COLORS.background },
-    subHeader: {
-        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, backgroundColor: COLORS.white, elevation: 2,
-    },
-    subHeaderCount: { fontSize: 13, color: COLORS.textTertiary, fontWeight: '600' },
-    addButton: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.controle,
-        paddingHorizontal: SPACING.lg, paddingVertical: 8, borderRadius: RADIUS.full, gap: 4, elevation: 3,
-    },
-    addButtonText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-    list: { padding: SPACING.md, paddingBottom: 40, flexGrow: 1 },
-    card: {
-        flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: COLORS.white,
-        padding: SPACING.md, borderRadius: RADIUS.lg, marginBottom: SPACING.sm, elevation: 2,
-    },
-    icon: {
-        width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.controleSurface,
-        alignItems: 'center', justifyContent: 'center',
-    },
-    cardTitle: { fontWeight: '800', fontSize: 15, color: COLORS.textPrimary },
-    cardSub: { fontSize: 12, color: COLORS.textTertiary, marginTop: 1 },
-    cardMeta: { fontSize: 11, color: COLORS.textDisabled, marginTop: 2 },
+    list: { paddingHorizontal: 16, paddingTop: 12, flexGrow: 1 },
 });

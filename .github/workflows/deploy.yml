@@ -31,7 +31,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ./ofca/
+          server-dir: ./
           # Ensure we include public assets and exclude unnecessary local/dev files
           exclude: |
             - '**/.git/*'

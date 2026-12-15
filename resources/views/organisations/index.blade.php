@@ -28,7 +28,7 @@
                     <td class="code">{{ $o->id }}</td><td style="font-weight:600">{{ $o->nom }}</td><td>{{ $o->zone->nom }}</td><td>{{ $o->village->nom }}</td><td>{{ $o->controleur?->name ?? '—' }}</td><td class="numeric">{{ $o->producteurs_count }}</td>
                     <td class="actions">
                         @can('organisations.edit')<a href="{{ route('organisations.edit', $o) }}" class="btn-icon-sm btn-icon-warning"><i data-lucide="pencil" style="width:14px;height:14px"></i></a>@endcan
-                        @can('organisations.delete')<form method="POST" action="{{ route('organisations.destroy', $o) }}" style="display:inline" onsubmit="return confirm('Supprimer ?')">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>@endcan
+                        @can('organisations.delete')<form method="POST" action="{{ route('organisations.destroy', $o) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer cet élément ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>@endcan
                     </td>
                 </tr>
                 @endforeach

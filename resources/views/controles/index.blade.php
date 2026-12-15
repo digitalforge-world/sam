@@ -25,7 +25,7 @@
                     <td>{{ $c->created_at->format('d/m/Y') }}</td>
                     <td class="actions">
                         <a href="{{ route('controles.show', $c) }}" class="btn-icon-sm btn-icon-primary" title="Voir"><i data-lucide="eye" style="width:14px;height:14px"></i></a>
-                        <form method="POST" action="{{ route('controles.destroy', $c) }}" style="display:inline" onsubmit="return confirm('Vraiment supprimer ce contrôle ?')">
+                        <form method="POST" action="{{ route('controles.destroy', $c) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer ce contrôle ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">
                             @csrf @method('DELETE')
                             <button class="btn-icon-sm btn-icon-danger" title="Supprimer"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
                         </form>

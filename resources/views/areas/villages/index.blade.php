@@ -21,7 +21,7 @@
                     <td>{{ $v->controleur?->name ?? '—' }}</td><td class="numeric">{{ $v->producteurs_count }}</td>
                     <td class="actions">
                         @can('villages.edit')<a href="{{ route('areas.villages.edit', $v) }}" class="btn-icon-sm btn-icon-warning"><i data-lucide="pencil" style="width:14px;height:14px"></i></a>@endcan
-                        @can('villages.delete')<form method="POST" action="{{ route('areas.villages.destroy', $v) }}" style="display:inline" onsubmit="return confirm('Supprimer ?')">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>@endcan
+                        @can('villages.delete')<form method="POST" action="{{ route('areas.villages.destroy', $v) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer cet élément ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>@endcan
                     </td>
                 </tr>
                 @endforeach

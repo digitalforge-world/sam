@@ -254,13 +254,19 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('filter-bio').addEventListener('change', loadGeoJSON);
 
     // ═══ Save drawn contour ═══
-    map.on(L.Draw.Event.CREATED, function(event) {
+    map.on(L.Draw.Event.CREATED, async function(event) {
         const layer = event.layer;
         drawnItems.addLayer(layer);
 
         // Get coordinates in GeoJSON format [lng, lat]
         const coords = layer.toGeoJSON().geometry.coordinates;
-        const parcelleId = prompt('Entrez l\'ID de la parcelle pour associer ce contour:');
+        const parcelleId = await ofcaSaisir('À quelle parcelle appartient ce contour ?', {
+            titre: 'Associer le contour',
+            libelle: 'Numéro (ID) de la parcelle',
+            type: 'number',
+            bouton: 'Enregistrer le contour',
+            ton: 'info'
+        });
         if (!parcelleId) {
             drawnItems.removeLayer(layer);
             return;
@@ -276,11 +282,15 @@ document.addEventListener('DOMContentLoaded', function() {
             if (data.success) {
                 loadGeoJSON();
                 drawnItems.clearLayers();
-                alert('Contour enregistré avec succès !');
+                ofcaNotifier('Contour enregistré.', 'succes');
             } else {
-                alert('Erreur: ' + (data.message || 'inconnue'));
+                ofcaAlerte(data.message || 'Erreur inconnue.', { titre: "Le contour n'a pas été enregistré", ton: 'danger' });
                 drawnItems.removeLayer(layer);
             }
+        })
+        .catch(() => {
+            ofcaAlerte('Vérifiez votre connexion puis réessayez.', { titre: "Le contour n'a pas été enregistré", ton: 'danger' });
+            drawnItems.removeLayer(layer);
         });
     });
 

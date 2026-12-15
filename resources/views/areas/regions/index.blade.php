@@ -49,7 +49,7 @@
                         </a>
                         @endcan
                         @can('regions.delete')
-                        <form method="POST" action="{{ route('areas.regions.destroy', $region) }}" style="display:inline" onsubmit="return confirm('Supprimer cette région ?')">
+                        <form method="POST" action="{{ route('areas.regions.destroy', $region) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer cette région ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">
                             @csrf @method('DELETE')
                             <button class="btn-icon-sm btn-icon-danger" title="Supprimer">
                                 <i data-lucide="trash-2" style="width:14px;height:14px"></i>

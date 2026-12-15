@@ -70,7 +70,7 @@
                         <a href="{{ route('producteurs.show', $p) }}" class="btn-icon-sm btn-icon-primary"><i data-lucide="eye" style="width:14px;height:14px"></i></a>
                         @can('producteurs.edit')<a href="{{ route('producteurs.edit', $p) }}" class="btn-icon-sm btn-icon-warning"><i data-lucide="pencil" style="width:14px;height:14px"></i></a>@endcan
                         @can('producteurs.delete')
-                        <form method="POST" action="{{ route('producteurs.destroy', $p) }}" style="display:inline" onsubmit="return confirm('Supprimer ce producteur ?')">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>
+                        <form method="POST" action="{{ route('producteurs.destroy', $p) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer ce producteur ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>
                         @endcan
                     </td>
                 </tr>

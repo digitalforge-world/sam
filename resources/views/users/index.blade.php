@@ -39,7 +39,7 @@
                     <td class="actions">
                         <a href="{{ route('users.edit', $u) }}" class="btn-icon-sm btn-icon-warning"><i data-lucide="pencil" style="width:14px;height:14px"></i></a>
                         @if($u->id !== auth()->id())
-                        <form method="POST" action="{{ route('users.destroy', $u) }}" style="display:inline" onsubmit="return confirm('Supprimer cet utilisateur ?')">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>
+                        <form method="POST" action="{{ route('users.destroy', $u) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer cet utilisateur ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>
                         @endif
                     </td>
                 </tr>

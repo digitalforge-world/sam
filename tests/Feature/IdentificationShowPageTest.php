@@ -79,6 +79,11 @@ class IdentificationShowPageTest extends TestCase
             ->assertSee('data:image/png;base64,SIGNATURE', false)
             ->assertSee('ident-alerte', false)    // production parallèle = point d'attention
             ->assertSee('Décision de validation')
+            ->assertSee('id="ofca-dialogue"', false)   // boîte de dialogue du site
+            ->assertSee('data-confirm-titre="Rejeter cette identification ?"', false)
+            ->assertSee('id="motif-erreur"', false)  // motif manquant : message sous le champ
+            ->assertDontSee('confirm(', false)       // plus de fenêtres du navigateur
+            ->assertDontSee('alert(', false)
             ->assertDontSee('MIXED')
             ->assertDontSee('>LOW<', false);
 

@@ -258,6 +258,9 @@
         }, 6000);
     </script>
 
+    {{-- Boîtes de dialogue et notifications (à la place de alert/confirm du navigateur) --}}
+    @include('partials.dialogue')
+
     @stack('scripts')
 </body>
 

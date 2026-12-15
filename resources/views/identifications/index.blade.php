@@ -55,7 +55,7 @@
 
                         @can('identifications.approve')
                         @if($i->statut === 'EN_ATTENTE')
-                        <form method="POST" action="{{ route('identifications.approve', $i) }}" style="display:inline" onsubmit="return confirm('Approuver cette identification ?')">
+                        <form method="POST" action="{{ route('identifications.approve', $i) }}" style="display:inline" data-confirm="Elle sera validée comme conforme (OK). Le contrôleur verra la décision dans son application." data-confirm-titre="Approuver cette identification ?" data-confirm-bouton="Approuver" data-confirm-ton="succes">
                             @csrf @method('PATCH')
                             <input type="hidden" name="statut" value="APPROUVE">
                             <button class="btn-icon-sm" style="background-color: var(--color-success); color: white;" title="Approuver"><i data-lucide="check" style="width:14px;height:14px"></i></button>
@@ -65,7 +65,7 @@
                         @endif
                         @endcan
 
-                        <form method="POST" action="{{ route('identifications.destroy', $i) }}" style="display:inline" onsubmit="return confirm('Vraiment supprimer cette identification ?')">
+                        <form method="POST" action="{{ route('identifications.destroy', $i) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer cette identification ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">
                             @csrf @method('DELETE')
                             <button class="btn-icon-sm btn-icon-danger" title="Supprimer"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
                         </form>

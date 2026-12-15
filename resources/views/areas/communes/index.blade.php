@@ -20,7 +20,7 @@
                     <td class="code">{{ $c->id }}</td><td style="font-weight:600">{{ $c->nom }}</td><td>{{ $c->region->nom ?? '-' }}</td><td>{{ $c->prefecture->nom ?? '-' }}</td>
                     <td class="actions">
                         <a href="{{ route('areas.communes.edit', $c) }}" class="btn-icon-sm btn-icon-warning"><i data-lucide="pencil" style="width:14px;height:14px"></i></a>
-                        <form method="POST" action="{{ route('areas.communes.destroy', $c) }}" style="display:inline" onsubmit="return confirm('Supprimer ?')">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>
+                        <form method="POST" action="{{ route('areas.communes.destroy', $c) }}" style="display:inline" data-confirm="Cette action est définitive." data-confirm-titre="Supprimer cet élément ?" data-confirm-bouton="Supprimer" data-confirm-ton="suppression">@csrf @method('DELETE')<button class="btn-icon-sm btn-icon-danger"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></form>
                     </td>
                 </tr>
                 @endforeach

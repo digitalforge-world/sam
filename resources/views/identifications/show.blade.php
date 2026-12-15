@@ -234,32 +234,49 @@
                 <textarea name="motif_rejet" id="motif_rejet" rows="3" class="form-input" style="width: 100%; resize: vertical;"
                     placeholder="Ex. : Le tracé GPS ne couvre pas toute la parcelle ; la photo est floue ; la date de semis manque…">{{ old('motif_rejet') }}</textarea>
                 @error('motif_rejet')<div class="form-error" style="margin-top:4px">{{ $message }}</div>@enderror
+                <div id="motif-erreur" class="form-error" role="alert" hidden style="margin-top:6px; color:var(--color-danger); font-weight:600; font-size:13px;">
+                    Indiquez le motif du rejet (5 caractères minimum) : le contrôleur en a besoin pour corriger.
+                </div>
                 <div class="form-help" style="margin-top:4px">Le contrôleur verra ce texte dans son application mobile.</div>
             </div>
         </div>
 
         <div style="display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap;">
             <button type="submit" name="statut" value="REJETE" class="ident-bouton" style="background-color: var(--color-danger);"
-                onclick="return confirmerRejet()">
+                data-confirm="Elle sera renvoyée au contrôleur avec ce motif. Il pourra la corriger depuis son téléphone."
+                data-confirm-titre="Rejeter cette identification ?" data-confirm-bouton="Rejeter et renvoyer" data-confirm-ton="danger">
                 <i data-lucide="undo-2" style="width:18px;height:18px"></i> Rejeter et renvoyer au contrôleur
             </button>
             <button type="submit" name="statut" value="APPROUVE" class="ident-bouton" style="background-color: var(--color-primary);"
-                onclick="return confirm('Approuver cette identification ?')">
+                data-confirm="Le contrôleur verra la décision dans son application."
+                data-confirm-titre="Approuver cette identification ?" data-confirm-bouton="Approuver" data-confirm-ton="succes">
                 <i data-lucide="check" style="width:18px;height:18px"></i> Approuver
             </button>
         </div>
     </form>
 </div>
 <script>
-    function confirmerRejet() {
+    // Rejet sans motif : message sous le champ (pas de fenêtre), avant la confirmation
+    (function () {
+        var form = document.getElementById('form-validation');
         var motif = document.getElementById('motif_rejet');
-        if (motif.value.trim().length < 5) {
-            alert('Indiquez le motif du rejet (5 caractères minimum) : le contrôleur en a besoin pour corriger.');
-            motif.focus();
-            return false;
-        }
-        return confirm('Rejeter cette identification ? Elle sera renvoyée au contrôleur avec ce motif.');
-    }
+        var erreur = document.getElementById('motif-erreur');
+        form.addEventListener('submit', function (e) {
+            if (!e.submitter || e.submitter.value !== 'REJETE') return;
+            if (motif.value.trim().length < 5) {
+                e.preventDefault();
+                erreur.hidden = false;
+                motif.style.borderColor = 'var(--color-danger)';
+                motif.focus();
+            }
+        });
+        motif.addEventListener('input', function () {
+            if (motif.value.trim().length >= 5) {
+                erreur.hidden = true;
+                motif.style.borderColor = '';
+            }
+        });
+    })();
     // Arrivée depuis le bouton « Rejeter » de la liste : placer le curseur dans le motif
     if (location.hash === '#validation') {
         document.addEventListener('DOMContentLoaded', function () { document.getElementById('motif_rejet')?.focus(); });

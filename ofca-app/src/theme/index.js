@@ -148,7 +148,6 @@ export const MENU_GROUPS = [
         items: [
             tuile('Identifications', 'MesIdentifications', 'map-search', 'identification', { statut: '' }),
             tuile('Contrôles', 'Controles', 'clipboard-check', 'controle'),
-            tuile('Validations', 'MesIdentifications', 'clipboard-text-clock', 'validation', { statut: 'REJETE' }),
         ],
     },
     {

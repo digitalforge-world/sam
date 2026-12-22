@@ -88,11 +88,14 @@ class ProducteurApiController extends Controller
         }
         return response()->json($producteur->load([
             'zone', 'village', 'organisation', 'controleur:id,name,prenom', 'parcelles',
-            // Versions légères (sans photos / signatures base64) pour la fiche mobile
+            // Versions légères (sans photos / signatures base64) pour la fiche mobile.
+            // ISOLATION : seulement les activités de ce contrôleur, jamais celles d'un collègue.
             'identifications' => fn ($q) => $q
+                ->where('controleur_id', Auth::id())
                 ->select('id', 'producteur_id', 'numero', 'nom_parcelle', 'superficie', 'statut', 'motif_rejet', 'created_at')
                 ->latest(),
             'controles' => fn ($q) => $q
+                ->where('controleur_id', Auth::id())
                 ->select('id', 'producteur_id', 'parcelle_id', 'culture_id', 'numero', 'superficie_bio', 'campagne', 'created_at')
                 ->with('culture:id,nom')
                 ->latest(),

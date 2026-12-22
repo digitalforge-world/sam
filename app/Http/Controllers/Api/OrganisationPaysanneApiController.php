@@ -11,7 +11,8 @@ class OrganisationPaysanneApiController extends Controller
 {
     public function index(Request $request)
     {
-        $query = OrganisationPaysanne::with(['zone', 'village', 'controleur']);
+        // Sans « controleur » : la liste ne révèle pas quel collègue a enregistré une organisation de la zone
+        $query = OrganisationPaysanne::with(['zone', 'village']);
         
         // ISOLATION : Un contrôleur voit ses propres organisations OU celles de sa zone assignée
         if ($user = $request->user()) {
@@ -63,8 +64,15 @@ class OrganisationPaysanneApiController extends Controller
             return response()->json(['message' => 'Accès refusé.'], 403);
         }
 
+        // « Enregistrée par » n'est montré que si c'est lui : jamais le nom d'un collègue
+        if ((int) $organisation->controleur_id === (int) $user->id) {
+            $organisation->load('controleur:id,name,prenom');
+        } else {
+            $organisation->setRelation('controleur', null);
+        }
+
         $organisation->load([
-            'zone', 'village', 'controleur:id,name,prenom',
+            'zone', 'village',
             // Seuls les producteurs du contrôleur (dont il peut ouvrir la fiche)
             'producteurs' => fn ($q) => $q->withoutGlobalScopes()
                 ->where('controleur_id', $user->id)

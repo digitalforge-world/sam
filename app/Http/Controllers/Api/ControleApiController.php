@@ -24,13 +24,8 @@ class ControleApiController extends Controller
                 'producteur' => fn ($q) => $q->withoutGlobalScopes()->select('id', 'nom', 'prenom'),
                 'culture:id,nom',
             ])
-            // ISOLATION : ses propres contrôles OU ceux des producteurs de sa zone
-            ->where(function ($q) use ($user) {
-                $q->where('controleur_id', $user->id);
-                if ($user->zone_id) {
-                    $q->orWhereHas('producteur', fn ($pq) => $pq->where('zone_id', $user->zone_id));
-                }
-            })
+            // ISOLATION : un contrôleur ne voit que ses propres contrôles
+            ->where('controleur_id', $user->id)
             ->when($request->filled('parcelle_id'), fn ($q) => $q->where('parcelle_id', $request->parcelle_id))
             ->when($request->filled('producteur_id'), fn ($q) => $q->where('producteur_id', $request->producteur_id))
             ->when($request->filled('campagne'), fn ($q) => $q->where('campagne', $request->campagne))
@@ -116,14 +111,9 @@ class ControleApiController extends Controller
         return response()->json(null, 204);
     }
 
-    /** Même règle que la liste : ses propres contrôles ou ceux des producteurs de sa zone. */
+    /** Même règle que la liste : uniquement ses propres contrôles. */
     private function peutVoir(Request $request, Controle $controle): bool
     {
-        $user = $request->user();
-        if ((int) $controle->controleur_id === (int) $user->id) {
-            return true;
-        }
-        return $user->zone_id
-            && (int) optional($controle->producteur()->withoutGlobalScopes()->first())->zone_id === (int) $user->zone_id;
+        return (int) $controle->controleur_id === (int) $request->user()->id;
     }
 }

@@ -8,7 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import apiClient, { getQueue, syncAll } from '../../api/client';
+import apiClient, { getQueue, syncAll, viderCache, viderFile } from '../../api/client';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../theme';
 import { SIGNATURE_CACHE_KEY } from './MaSignatureScreen';
 
@@ -70,6 +70,10 @@ export default function ProfileScreen({ route, navigation }) {
             await SecureStore.deleteItemAsync('userInfo').catch(() => { });
             // La signature du contrôleur ne doit pas rester sur un téléphone partagé
             await AsyncStorage.removeItem(SIGNATURE_CACHE_KEY).catch(() => { });
+            // Ni ses données en cache ni ses envois en attente ne passent au contrôleur suivant
+            // (l'avertissement avant déconnexion annonce déjà la perte des envois non synchronisés)
+            await viderCache();
+            await viderFile();
             setUserToken(null);
         }
     };

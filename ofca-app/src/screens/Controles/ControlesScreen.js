@@ -440,8 +440,10 @@ export default function ControlesScreen({ navigation, route }) {
                     </TouchableOpacity>
                 </View>
                 <View style={styles.signatureContainer}>
+                    {/* nestedScrollEnabled : le tracé garde le doigt, la page ne défile plus pendant la signature */}
                     <SignatureScreen
                         ref={signatureRef}
+                        nestedScrollEnabled
                         onOK={handleSignature}
                         onEmpty={handleEmptySignature}
                         descriptionText=""

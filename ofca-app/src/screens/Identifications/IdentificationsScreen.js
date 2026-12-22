@@ -805,7 +805,7 @@ export default function IdentificationsScreen({ navigation, route }) {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Ajouter un Historique</Text>
+                            <Text style={[styles.modalTitle, styles.modalTitleLarge]}>Ajouter un historique</Text>
                             <TouchableOpacity onPress={() => setShowHistModal(false)}>
                                 <MaterialCommunityIcons name="close" size={24} color="#666" />
                             </TouchableOpacity>
@@ -814,8 +814,8 @@ export default function IdentificationsScreen({ navigation, route }) {
                             <TextInput style={styles.textInput} value={histAnnee} onChangeText={setHistAnnee} placeholder="Année" placeholderTextColor={COLORS.textDisabled} keyboardType="numeric" />
                         </View>
                         <View style={styles.pickerWrapper}>
-                            <Picker selectedValue={histCrop} onValueChange={(val, idx) => { setHistCrop(val); if (idx > 0) setHistCropsLabel(cultures[idx - 1].nom); }} style={styles.picker}>
-                                <Picker.Item label="Crops" value="" color={COLORS.textDisabled} />
+                            <Picker selectedValue={histCrop} onValueChange={(val, idx) => { setHistCrop(val); if (idx > 0) setHistCropsLabel(cultures[idx - 1].nom); }} style={styles.pickerModal}>
+                                <Picker.Item label="Culture" value="" color={COLORS.textDisabled} />
                                 {cultures.map((c) => (<Picker.Item key={c.id} label={c.nom} value={c.id} />))}
                             </Picker>
                         </View>
@@ -826,7 +826,7 @@ export default function IdentificationsScreen({ navigation, route }) {
                             <MaterialCommunityIcons name="chevron-down" size={24} color="#666" />
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.modalSubmitBtn} onPress={handleAddHistorique}>
-                            <Text style={styles.modalSubmitText}>Ajouter</Text>
+                            <Text style={[styles.modalSubmitText, styles.texteLargeurPleine]}>Ajouter</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1004,6 +1004,11 @@ const styles = StyleSheet.create({
     inputWrapper: { marginBottom: 12 },
     textInput: { borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 10, padding: 14, fontSize: 15, color: '#111' },
     pickerWrapper: { borderWidth: 1, borderColor: '#D0D0D0', borderRadius: 10, marginBottom: 12, overflow: 'hidden' },
+    // Sans flex: 1 : dans un conteneur en colonne, flex: 1 écrasait la liste à 0 px (culture invisible)
+    pickerModal: { height: 56, color: COLORS.textPrimary },
+    // Largeur imposée : évite que le dernier mot / la dernière lettre soit coupé sur certains Android
+    modalTitleLarge: { flex: 1, marginRight: 12 },
+    texteLargeurPleine: { alignSelf: 'stretch', textAlign: 'center' },
     customSelect: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#D0D0D0', height: 56, borderRadius: 10, paddingHorizontal: 14, marginTop: 12, backgroundColor: '#fff' },
     selectText: { flex: 1, fontSize: 15, color: '#111' },
     checkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 0.5, borderBottomColor: '#F0F0F0' },

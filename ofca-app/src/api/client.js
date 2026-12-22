@@ -84,6 +84,11 @@ const setCache = async (key, data) => {
     } catch { }
 };
 
+// ── Changement de compte ─────────────────────────────────────
+// Un téléphone peut passer d'un contrôleur à l'autre : rien du précédent ne doit rester lisible.
+export const viderCache = () => AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+export const viderFile = () => AsyncStorage.removeItem(QUEUE_KEY).catch(() => {});
+
 // ── File d'attente (formulaires offline) ─────────────────────
 export const addToQueue = async (method, url, data, label = '') => {
     try {

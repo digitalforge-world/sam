@@ -10,10 +10,16 @@ use Illuminate\Support\Facades\Auth;
 
 class ParcelleApiController extends Controller
 {
+    /** ISOLATION : seuls les contrôles faits par ce contrôleur accompagnent la parcelle. */
+    private function sesControles(): \Closure
+    {
+        return fn ($q) => $q->where('controleur_id', Auth::id());
+    }
+
     public function index(Request $request)
     {
-        $query = Parcelle::with(['producteur', 'village', 'culture', 'arbres', 'controles']);
-        
+        $query = Parcelle::with(['producteur', 'village', 'culture', 'arbres', 'controles' => $this->sesControles()]);
+
         // ISOLATION : Un contrôleur ne voit que les parcelles de SES producteurs
         if ($request->user()) {
             $query->whereHas('producteur', function($q) use ($request) {
@@ -87,7 +93,7 @@ class ParcelleApiController extends Controller
         if ($parcelle->producteur->controleur_id !== Auth::id()) {
             return response()->json(['message' => 'Accès refusé.'], 403);
         }
-        return response()->json($parcelle->load(['producteur', 'village', 'culture', 'arbres', 'controles']));
+        return response()->json($parcelle->load(['producteur', 'village', 'culture', 'arbres', 'controles' => $this->sesControles()]));
     }
 
     public function update(Request $request, Parcelle $parcelle)

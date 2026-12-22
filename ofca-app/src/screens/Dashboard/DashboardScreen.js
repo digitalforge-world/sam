@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Animated } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import NetInfo from '@react-native-community/netinfo';
@@ -14,6 +14,28 @@ const ombre = {
 };
 
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+const BANNIERE = require('../../../assets/accueil-bio.png');
+
+// Pastille rouge qui clignote tant que des identifications attendent une décision
+function PastilleClignotante({ valeur }) {
+    const opacite = useRef(new Animated.Value(1)).current;
+
+    useEffect(() => {
+        const boucle = Animated.loop(Animated.sequence([
+            Animated.timing(opacite, { toValue: 0.2, duration: 550, useNativeDriver: true }),
+            Animated.timing(opacite, { toValue: 1, duration: 550, useNativeDriver: true }),
+        ]));
+        boucle.start();
+        return () => boucle.stop();
+    }, [opacite]);
+
+    return (
+        <Animated.View style={[styles.pastille, { opacity: opacite }]} pointerEvents="none">
+            <Text style={styles.pastilleTexte}>{valeur > 99 ? '99+' : valeur}</Text>
+        </Animated.View>
+    );
+}
 
 export default function DashboardScreen({ navigation, route }) {
     const insets = useSafeAreaInsets();
@@ -47,7 +69,18 @@ export default function DashboardScreen({ navigation, route }) {
     const salutation = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
     const prenom = userInfo?.name?.split(' ')[0] || 'Contrôleur';
     const ouvrirProfil = () => navigation.navigate('Profile', { setUserToken });
-    const aFaire = (counts.REJETE ?? 0) + (counts.EN_ATTENTE ?? 0) > 0;
+
+    // « À faire » : les rejetées passent en premier (à corriger), puis les en attente
+    const rejetees = counts.REJETE ?? 0;
+    const enAttente = counts.EN_ATTENTE ?? 0;
+    const aFaire = rejetees + enAttente;
+    const ouvrirAFaire = () => navigation.navigate('MesIdentifications', { statut: rejetees > 0 ? 'REJETE' : 'EN_ATTENTE' });
+    const libelleAFaire = [
+        enAttente > 0 && `${enAttente} en attente de validation`,
+        rejetees > 0 && `${pluriel(rejetees, 'identification')} rejetée${rejetees > 1 ? 's' : ''}`,
+    ].filter(Boolean).join(', ') || 'Aucune identification en attente';
+
+    const libelleConnexion = `${enLigne ? 'En ligne' : 'Hors ligne'}${enFile > 0 ? `, ${pluriel(enFile, 'opération')} à envoyer` : ''}`;
 
     return (
         <ScrollView
@@ -58,9 +91,37 @@ export default function DashboardScreen({ navigation, route }) {
             {/* ── En-tête ── */}
             <View style={styles.entete}>
                 <View style={{ flex: 1 }}>
-                    <Text style={styles.salutation}>{salutation},</Text>
+                    <View style={styles.ligneSalutation}>
+                        <Text style={styles.salutation}>{salutation},</Text>
+                        {/* Point de connexion : vert = en ligne, orange = hors ligne */}
+                        <TouchableOpacity
+                            style={styles.connexion}
+                            onPress={() => navigation.navigate('Sync')}
+                            hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+                            accessibilityRole="button"
+                            accessibilityLabel={libelleConnexion}
+                        >
+                            <View style={[styles.point, enLigne ? styles.pointEnLigne : styles.pointHorsLigne]} />
+                            {enFile > 0 && (
+                                <View style={styles.file}>
+                                    <MaterialCommunityIcons name="cloud-upload-outline" size={13} color="#B45309" />
+                                    <Text style={styles.fileTexte}>{enFile}</Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    </View>
                     <Text style={styles.nom} numberOfLines={1}>{prenom}</Text>
                 </View>
+                {/* À faire : cercle « en attente » avec pastille rouge clignotante */}
+                <TouchableOpacity
+                    style={[styles.cercle, aFaire > 0 ? styles.cercleActif : ombre]}
+                    onPress={ouvrirAFaire}
+                    accessibilityRole="button"
+                    accessibilityLabel={libelleAFaire}
+                >
+                    <MaterialCommunityIcons name="history" size={24} color={aFaire > 0 ? '#B45309' : UI.texte2} />
+                    {aFaire > 0 && <PastilleClignotante valeur={aFaire} />}
+                </TouchableOpacity>
                 <TouchableOpacity
                     style={styles.avatar}
                     onPress={ouvrirProfil}
@@ -70,75 +131,14 @@ export default function DashboardScreen({ navigation, route }) {
                 </TouchableOpacity>
             </View>
 
-            {/* ── État de la connexion et des envois ── */}
-            {enLigne ? (
-                <View style={[styles.etat, ombre]}>
-                    <View style={[styles.point, { backgroundColor: '#16A34A' }]} />
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.etatTitre}>En ligne</Text>
-                        <Text style={styles.etatTexte}>
-                            {enFile > 0 ? `${pluriel(enFile, 'opération')} à envoyer` : 'Tout est envoyé au serveur'}
-                        </Text>
-                    </View>
-                    {enFile > 0 && (
-                        <TouchableOpacity style={styles.envoyer} onPress={() => navigation.navigate('Sync')}>
-                            <MaterialCommunityIcons name="cloud-upload-outline" size={18} color="#fff" />
-                            <Text style={styles.envoyerTexte}>Envoyer</Text>
-                        </TouchableOpacity>
-                    )}
+            {/* ── Bannière ── */}
+            <View style={[styles.banniere, ombre]}>
+                <Image source={BANNIERE} style={styles.banniereImage} resizeMode="contain" accessibilityIgnoresInvertColors />
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.banniereTitre}>Cultivons le bio, ensemble</Text>
+                    <Text style={styles.banniereTexte}>Chaque producteur identifié, chaque parcelle contrôlée : du champ au certificat.</Text>
                 </View>
-            ) : (
-                <View style={[styles.etat, styles.etatHorsLigne]}>
-                    <View style={[styles.point, { backgroundColor: '#C2410C' }]} />
-                    <View style={{ flex: 1 }}>
-                        <Text style={[styles.etatTitre, { color: '#9A3412' }]}>Hors ligne</Text>
-                        <Text style={[styles.etatTexte, { color: '#7C2D12' }]}>
-                            {enFile > 0
-                                ? `${pluriel(enFile, 'opération')} gardée${enFile > 1 ? 's' : ''} sur le téléphone, à envoyer dès le retour du réseau`
-                                : 'Vos saisies seront gardées sur le téléphone'}
-                        </Text>
-                    </View>
-                </View>
-            )}
-
-            {/* ── À faire ── */}
-            {aFaire && (
-                <View style={styles.groupe}>
-                    <Text style={styles.groupeTitre}>À faire</Text>
-                    {counts.REJETE > 0 && (
-                        <TouchableOpacity
-                            style={[styles.tache, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
-                            onPress={() => navigation.navigate('MesIdentifications', { statut: 'REJETE' })}
-                        >
-                            <View style={[styles.tacheIcone, { backgroundColor: '#DC2626' }]}>
-                                <MaterialCommunityIcons name="exclamation-thick" size={20} color="#fff" />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={[styles.tacheTitre, { color: '#991B1B' }]}>
-                                    {pluriel(counts.REJETE, 'identification')} rejetée{counts.REJETE > 1 ? 's' : ''}
-                                </Text>
-                                <Text style={[styles.tacheTexte, { color: '#7F1D1D' }]}>Lire le motif, corriger et renvoyer</Text>
-                            </View>
-                            <MaterialCommunityIcons name="chevron-right" size={22} color="#991B1B" />
-                        </TouchableOpacity>
-                    )}
-                    {counts.EN_ATTENTE > 0 && (
-                        <TouchableOpacity
-                            style={[styles.tache, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
-                            onPress={() => navigation.navigate('MesIdentifications', { statut: 'EN_ATTENTE' })}
-                        >
-                            <View style={[styles.tacheIcone, { backgroundColor: '#B45309' }]}>
-                                <MaterialCommunityIcons name="clock-outline" size={20} color="#fff" />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={[styles.tacheTitre, { color: '#92400E' }]}>{counts.EN_ATTENTE} en attente de validation</Text>
-                                <Text style={[styles.tacheTexte, { color: '#78350F' }]}>Envoyées, pas encore vérifiées</Text>
-                            </View>
-                            <MaterialCommunityIcons name="chevron-right" size={22} color="#92400E" />
-                        </TouchableOpacity>
-                    )}
-                </View>
-            )}
+            </View>
 
             {/* ── Actions du quotidien ── */}
             <View style={styles.actions}>
@@ -187,30 +187,35 @@ const styles = StyleSheet.create({
     root: { flex: 1, backgroundColor: UI.fond },
     contenu: { paddingHorizontal: 16, gap: 14 },
 
-    entete: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    entete: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    ligneSalutation: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     salutation: { fontSize: 14, color: UI.texte2 },
     nom: { fontSize: 24, fontWeight: '900', color: UI.texte },
     avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: UI.vert, alignItems: 'center', justifyContent: 'center' },
     avatarTexte: { color: '#fff', fontSize: 18, fontWeight: '700' },
 
-    etat: {
-        flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff',
-        borderRadius: 14, paddingVertical: 10, paddingLeft: 14, paddingRight: 10, minHeight: 64,
+    connexion: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    point: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+    pointEnLigne: { backgroundColor: '#16A34A', borderColor: '#BBF7D0' },
+    pointHorsLigne: { backgroundColor: '#C2410C', borderColor: '#FED7AA' },
+    file: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 6, height: 20, borderRadius: 10, backgroundColor: '#FFFBEB' },
+    fileTexte: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+
+    cercle: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+    cercleActif: { backgroundColor: '#FFFBEB', borderWidth: 1.5, borderColor: '#FDE68A' },
+    pastille: {
+        position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9,
+        backgroundColor: '#DC2626', borderWidth: 2, borderColor: UI.fond, alignItems: 'center', justifyContent: 'center',
     },
-    etatHorsLigne: { backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FED7AA', paddingRight: 14 },
-    point: { width: 10, height: 10, borderRadius: 5 },
-    etatTitre: { fontSize: 15, fontWeight: '700', color: UI.texte },
-    etatTexte: { fontSize: 13, color: UI.texte2, marginTop: 2 },
-    envoyer: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 10, backgroundColor: UI.vert },
-    envoyerTexte: { color: '#fff', fontSize: 14, fontWeight: '700' },
+    pastilleTexte: { color: '#fff', fontSize: 10, fontWeight: '800', lineHeight: 12 },
+
+    banniere: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 16, padding: 12, paddingRight: 16 },
+    banniereImage: { width: 92, height: 92 },
+    banniereTitre: { fontSize: 16, fontWeight: '800', color: UI.vertFonce },
+    banniereTexte: { fontSize: 13, lineHeight: 18, color: UI.texte2, marginTop: 4 },
 
     groupe: { gap: 8 },
     groupeTitre: { fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: UI.texte2 },
-
-    tache: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1 },
-    tacheIcone: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-    tacheTitre: { fontSize: 15, fontWeight: '700' },
-    tacheTexte: { fontSize: 13, marginTop: 2 },
 
     actions: { flexDirection: 'row', gap: 10 },
     action: { flex: 1, minHeight: 96, padding: 14, borderRadius: 16, gap: 10 },

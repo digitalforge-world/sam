@@ -105,6 +105,11 @@ export const PRESET_COMMENTS_PART_1 = {
         "Pratique de la rotation de culture par le producteur",
         "Pratique de la monoculture"
     ],
+    5: [
+        "Présence d'arbre sur la parcelle ou environnant",
+        "Présence d'une zone à haute valeur écologique",
+        "Présence de termitière, fourmis, ver de terre, microorganismes sur la parcelle"
+    ],
     6: [
         "Le producteur fait la même culture en conventionnelle sans mesure de séparation de la récolte",
         "Toutes les parcelles du producteur sont contrôlées par le système de production biologique",

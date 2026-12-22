@@ -213,10 +213,49 @@ class MobileFichesProfilSignatureTest extends TestCase
             ->assertJsonPath('controles.0.culture.nom', 'Cacao')
             ->assertJsonCount(0, 'identifications');
 
-        // Collègue de la même zone : peut consulter. Autre zone : refusé.
+        // Personne d'autre ne voit ce contrôle : ni un collègue de la même zone, ni une autre zone
         Sanctum::actingAs($this->collegue);
-        $this->getJson("/api/controles/$id")->assertOk();
+        $this->getJson("/api/controles/$id")->assertForbidden();
+        $this->getJson('/api/controles')->assertOk()->assertJsonCount(0, 'data');
         Sanctum::actingAs($this->autreZone);
         $this->getJson("/api/controles/$id")->assertForbidden();
+    }
+
+    public function test_un_controleur_ne_voit_aucune_activite_d_un_collegue(): void
+    {
+        // Le collègue (même zone) a contrôlé un producteur du contrôleur
+        $controleCollegue = Controle::create([
+            'numero' => 'CTRL-COLLEGUE', 'producteur_id' => $this->producteurId, 'parcelle_id' => $this->parcelleId,
+            'culture_id' => $this->cultureId, 'controleur_id' => $this->collegue->id, 'campagne' => '2026-2027',
+        ]);
+        $arbreId = DB::table('arbres')->insertGetId([
+            'parcelle_id' => $this->parcelleId, 'culture_id' => $this->cultureId, 'nombre' => 4,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        Sanctum::actingAs($this->controleur);
+        $this->getJson('/api/controles')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/controles/{$controleCollegue->id}")->assertForbidden();
+        $this->getJson("/api/producteurs/{$this->producteurId}")->assertOk()->assertJsonCount(0, 'controles');
+        $this->getJson("/api/parcelles/{$this->parcelleId}")->assertOk()->assertJsonCount(0, 'controles');
+        $this->getJson('/api/parcelles')->assertOk()->assertJsonCount(0, 'data.0.controles');
+
+        // Organisation de la zone enregistrée par le collègue : visible, mais sans son nom
+        $this->getJson("/api/organisations/{$this->orgCollegueId}")->assertOk()->assertJsonPath('controleur', null);
+        $this->assertArrayNotHasKey('controleur', $this->getJson('/api/organisations')->assertOk()->json('0'));
+
+        // Arbres : seulement ceux des parcelles de ses producteurs
+        $this->getJson('/api/arbres')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson("/api/arbres/$arbreId")->assertOk();
+
+        Sanctum::actingAs($this->collegue);
+        $this->getJson('/api/controles')->assertOk()->assertJsonCount(1, 'data'); // le sien uniquement
+        $this->getJson('/api/arbres')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/arbres/$arbreId")->assertForbidden();
+        $this->putJson("/api/arbres/$arbreId", ['nombre' => 9])->assertForbidden();
+        $this->deleteJson("/api/arbres/$arbreId")->assertForbidden();
+        $this->postJson('/api/arbres', ['parcelle_id' => $this->parcelleId, 'culture_id' => $this->cultureId, 'nombre' => 2])
+            ->assertForbidden();
+        $this->assertDatabaseHas('arbres', ['id' => $arbreId, 'nombre' => 4]);
     }
 }

@@ -14,7 +14,7 @@ import {
     Dimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import apiClient from '../../api/client';
+import apiClient, { viderCache } from '../../api/client';
 import * as SecureStore from 'expo-secure-store';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../../theme';
 
@@ -67,6 +67,8 @@ export default function LoginScreen({ route }) {
             });
 
             if (response.data.access_token) {
+                // Cache vidé à chaque connexion : jamais les listes d'un autre contrôleur hors ligne
+                await viderCache();
                 await SecureStore.setItemAsync('userToken', response.data.access_token);
                 if (response.data.user) {
                     await SecureStore.setItemAsync('userInfo', JSON.stringify(response.data.user));

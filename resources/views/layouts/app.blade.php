@@ -24,8 +24,16 @@
     {{-- Vite CSS --}}
     @vite(['resources/css/app.css', 'resources/css/theme.css', 'resources/js/app.js'])
 
+    @include('activites._styles')
     @stack('styles')
 </head>
+
+@php
+    // Cloche « Activité terrain » : réservée à l'administration (le profil utilise aussi cette mise en page)
+    $estAdmin = auth()->user()?->hasRole('admin') ?? false;
+    $cloche = $estAdmin ? \App\Models\Activite::pourLaCloche(auth()->user()) : ['disponible' => false, 'non_vues' => 0, 'recentes' => collect()];
+    $nonVues = $cloche['non_vues'];
+@endphp
 
 <body>
     <div class="app-wrapper">
@@ -153,6 +161,17 @@
                         Contrôles
                     </a>
                 </li>
+                @if($estAdmin)
+                <li class="menu-item">
+                    <a href="{{ route('activites.index') }}"
+                        class="menu-link {{ request()->routeIs('activites.*') ? 'active' : '' }}">
+                        <span class="menu-icon"><i data-lucide="activity" style="width:18px;height:18px"></i></span>
+                        Activité terrain
+                        <span id="menu-activites-badge" title="{{ $nonVues }} nouvelle(s)" @if(! $nonVues) hidden @endif
+                            style="margin-left:auto;min-width:20px;padding:1px 7px;border-radius:999px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;text-align:center;">{{ $nonVues > 99 ? '99+' : $nonVues }}</span>
+                    </a>
+                </li>
+                @endif
                 <li class="menu-item">
                     <a href="{{ route('carte.index') }}"
                         class="menu-link {{ request()->routeIs('carte.*') ? 'active' : '' }}">
@@ -199,6 +218,26 @@
                     </nav>
                 </div>
                 <div class="topbar-actions">
+                    @if($estAdmin)
+                    <div class="cloche" id="cloche" data-dernier="{{ (int) ($cloche['recentes']->first()?->id ?? 0) }}"
+                        data-url="{{ route('activites.compteur') }}" data-url-vues="{{ route('activites.vues') }}">
+                        <button type="button" class="cloche-bouton" id="cloche-bouton" aria-haspopup="true" aria-expanded="false"
+                            aria-controls="cloche-panneau" title="Activité des contrôleurs">
+                            <i data-lucide="bell" style="width:19px;height:19px"></i>
+                            <span class="cloche-badge" id="cloche-badge" @if(! $nonVues) hidden @endif>{{ $nonVues > 99 ? '99+' : $nonVues }}</span>
+                        </button>
+                        <div class="cloche-panneau" id="cloche-panneau" hidden>
+                            <div class="cloche-entete">
+                                <strong>Activité terrain</strong>
+                                <button type="button" class="cloche-tout-lu" id="cloche-tout-lu">Tout marquer comme lu</button>
+                            </div>
+                            <div class="cloche-liste" id="cloche-liste">
+                                @include('activites._liste', ['activites' => $cloche['recentes'], 'vueAvant' => (int) auth()->user()->activite_vue_id])
+                            </div>
+                            <a class="cloche-pied" href="{{ route('activites.index') }}">Voir toute l'activité</a>
+                        </div>
+                    </div>
+                    @endif
                     <div class="user-info">
                         <div>
                             <div class="user-name">{{ auth()->user()->name }}</div>
@@ -260,6 +299,81 @@
 
     {{-- Boîtes de dialogue et notifications (à la place de alert/confirm du navigateur) --}}
     @include('partials.dialogue')
+
+    @if($estAdmin)
+    <script>
+        // Cloche « Activité terrain » : ouverture, « tout lu », et vérification des nouveaux envois chaque minute
+        (function () {
+            var cloche = document.getElementById('cloche');
+            if (!cloche) return;
+            var bouton = document.getElementById('cloche-bouton');
+            var panneau = document.getElementById('cloche-panneau');
+            var badge = document.getElementById('cloche-badge');
+            var badgeMenu = document.getElementById('menu-activites-badge');
+            var liste = document.getElementById('cloche-liste');
+            var dernierId = Number(cloche.dataset.dernier || 0);
+            var titre = document.title;
+            var csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+            function afficherCompte(n) {
+                var texte = n > 99 ? '99+' : String(n);
+                [badge, badgeMenu].forEach(function (b) {
+                    if (!b) return;
+                    b.hidden = n <= 0;
+                    b.textContent = texte;
+                });
+                document.title = n > 0 ? '(' + texte + ') ' + titre : titre;
+            }
+            afficherCompte(Number(badge.hidden ? 0 : (badge.textContent === '99+' ? 100 : badge.textContent)));
+
+            function ouvrir(oui) {
+                panneau.hidden = !oui;
+                bouton.setAttribute('aria-expanded', oui ? 'true' : 'false');
+            }
+            bouton.addEventListener('click', function (e) { e.stopPropagation(); ouvrir(panneau.hidden); });
+            document.addEventListener('click', function (e) { if (!cloche.contains(e.target)) ouvrir(false); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panneau.hidden) { ouvrir(false); bouton.focus(); } });
+
+            document.getElementById('cloche-tout-lu').addEventListener('click', function () {
+                fetch(cloche.dataset.urlVues, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (r) {
+                    if (!r.ok) return;
+                    afficherCompte(0);
+                    liste.querySelectorAll('.act-nouveau').forEach(function (el) { el.classList.remove('act-nouveau'); });
+                    liste.querySelectorAll('.act-point').forEach(function (el) { el.remove(); });
+                }).catch(function () {});
+            });
+
+            function verifier() {
+                if (document.hidden) return;
+                fetch(cloche.dataset.url + '?depuis=' + dernierId, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                    if (!d || !d.disponible) return;
+                    afficherCompte(d.non_vues);
+                    if (d.dernier_id > dernierId) {
+                        dernierId = d.dernier_id;
+                        liste.innerHTML = d.html;
+                        if (window.lucide) lucide.createIcons();
+                        (d.nouvelles || []).slice(0, 3).forEach(function (n) {
+                            if (window.ofcaNotifier) ofcaNotifier('Nouveau : ' + n.texte, 'info');
+                        });
+                        if ((d.nouvelles || []).length) {
+                            badge.classList.remove('cloche-pulse');
+                            void badge.offsetWidth;
+                            badge.classList.add('cloche-pulse');
+                        }
+                    }
+                }).catch(function () {});
+            }
+            setInterval(verifier, 60000);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) verifier(); });
+        })();
+    </script>
+    @endif
 
     @stack('scripts')
 </body>

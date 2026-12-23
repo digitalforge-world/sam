@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\{
+    ActiviteController,
     DashboardController,
     CarteController,
     OrganisationPaysanneController,
@@ -74,6 +75,11 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('identifications', IdentificationController::class);
         Route::patch('identifications/{identification}/approve', [IdentificationController::class, 'approve'])->name('identifications.approve');
         Route::resource('controles', ControleController::class);
+
+        // Activité terrain : ce que les contrôleurs envoient depuis le mobile
+        Route::get('activites', [ActiviteController::class, 'index'])->name('activites.index');
+        Route::get('activites/compteur', [ActiviteController::class, 'compteur'])->name('activites.compteur');
+        Route::post('activites/vues', [ActiviteController::class, 'marquerVues'])->name('activites.vues');
         Route::prefix('carte')->name('carte.')->group(function () {
             Route::get('/',              [CarteController::class, 'index'])->name('index');
             Route::get('/geojson',       [CarteController::class, 'geojson'])->name('geojson');

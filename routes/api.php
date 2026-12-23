@@ -14,7 +14,8 @@ Route::name('api.')->group(function () {
     Route::get('/communes', [LocationController::class, 'communes']);
     Route::get('/cantons', [LocationController::class, 'cantons']);
 
-    Route::middleware(['auth:sanctum', \App\Http\Middleware\CheckActiveApi::class])->group(function () {
+    // JournaliserActiviteMobile : chaque envoi réussi du mobile apparaît dans « Activité terrain » (administration)
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\CheckActiveApi::class, \App\Http\Middleware\JournaliserActiviteMobile::class])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/user', [AuthController::class, 'user']);
 

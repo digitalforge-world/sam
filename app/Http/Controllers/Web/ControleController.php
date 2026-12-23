@@ -51,7 +51,11 @@ class ControleController extends Controller
 
     public function show(Controle $controle)
     {
-        $controle->load(['parcelle', 'producteur', 'culture', 'controleur']);
+        $controle->load([
+            'parcelle', 'culture', 'village', 'organisation', 'controleur',
+            'producteur' => fn ($q) => $q->withoutGlobalScopes(),
+        ]);
+
         return view('controles.show', compact('controle'));
     }
 

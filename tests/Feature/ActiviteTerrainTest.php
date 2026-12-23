@@ -200,6 +200,24 @@ class ActiviteTerrainTest extends TestCase
         $this->actingAs($this->admin)->getJson(route('activites.compteur'))->assertOk()->assertJsonPath('disponible', false);
     }
 
+    public function test_routes_en_cache_perimees_l_administration_reste_accessible(): void
+    {
+        // Serveur qui sert une ancienne liste de routes en cache : les routes du journal n'existent pas
+        $routes = new \Illuminate\Routing\RouteCollection;
+        foreach (app('router')->getRoutes() as $route) {
+            if (! str_starts_with((string) $route->getName(), 'activites.')) {
+                $routes->add($route);
+            }
+        }
+        app('router')->setRoutes($routes);
+        app('url')->setRoutes($routes);
+
+        $this->actingAs($this->admin)->get(route('controles.index'))
+            ->assertOk()
+            ->assertDontSee('id="cloche"', false)
+            ->assertDontSee('Activité terrain');
+    }
+
     public function test_la_migration_reprend_les_controles_deja_envoyes(): void
     {
         Sanctum::actingAs($this->controleur);

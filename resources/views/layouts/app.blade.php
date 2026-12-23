@@ -29,9 +29,12 @@
 </head>
 
 @php
-    // Cloche « Activité terrain » : réservée à l'administration (le profil utilise aussi cette mise en page)
-    $estAdmin = auth()->user()?->hasRole('admin') ?? false;
-    $cloche = $estAdmin ? \App\Models\Activite::pourLaCloche(auth()->user()) : ['disponible' => false, 'non_vues' => 0, 'recentes' => collect()];
+    // Cloche « Activité terrain » : réservée à l'administration (le profil utilise aussi cette mise en page).
+    // Si le serveur sert une ancienne liste de routes en cache (php artisan route:cache), les routes du
+    // journal manquent : on masque la cloche et le menu au lieu de faire planter toute l'administration.
+    $estAdmin = (auth()->user()?->hasRole('admin') ?? false)
+        && \Illuminate\Support\Facades\Route::has(['activites.index', 'activites.compteur', 'activites.vues']);
+    $cloche = $estAdmin ?\App\Models\Activite::pourLaCloche(auth()->user()) : ['disponible' => false, 'non_vues' => 0, 'recentes' => collect()];
     $nonVues = $cloche['non_vues'];
 @endphp
 
